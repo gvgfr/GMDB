@@ -137,6 +137,30 @@ header{position:sticky;top:0;z-index:100;background:rgba(10,10,10,0.95);backdrop
 
 .hero{padding:2.25rem 1.5rem 1rem;text-align:center;border-bottom:1px solid var(--border);position:relative;overflow-x:clip;}
 .streaming-carousel-section{padding:1.25rem 0 1.5rem;border-bottom:1px solid var(--border);}
+/* 🏆 Top 10 of the year */
+.top10-by{font-size:14px;font-weight:500;color:#c4c0b7;margin-left:4px;}
+.top10-card{flex:0 0 auto;width:156px;height:196px;border-radius:14px;padding:11px;box-sizing:border-box;border:none;text-align:left;cursor:pointer;scroll-snap-align:start;box-shadow:0 6px 18px rgba(0,0,0,0.5);font-family:inherit;touch-action:manipulation;transition:transform 0.15s;}
+.top10-card:active{transform:scale(0.97);}
+.top10-mosaic{display:grid;grid-template-columns:1fr 1fr;gap:3px;width:90px;height:90px;border-radius:7px;overflow:hidden;margin-bottom:12px;box-shadow:0 4px 10px rgba(0,0,0,0.5);background:rgba(0,0,0,0.25);}
+.top10-mosaic div{background:rgba(0,0,0,0.25);overflow:hidden;}.top10-mosaic img{width:100%;height:100%;object-fit:cover;display:block;}
+.top10-lang{font-size:24px;font-weight:900;color:#fff;line-height:1.05;}
+.top10-sub{font-size:13.5px;font-weight:700;color:rgba(255,255,255,0.9);margin-top:4px;}
+.top10-modal{max-width:560px;padding:0 !important;overflow-y:auto;}
+.top10-head{padding:18px 18px 14px;}
+.top10-head-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+.top10-back{background:none;border:none;color:#FFD27A;font-size:16px;font-weight:700;cursor:pointer;padding:0;font-family:inherit;}
+.top10-title{font-size:26px;font-weight:900;color:#fff;margin:0;line-height:1.15;font-family:'Inter',sans-serif;}
+.top10-desc{font-size:14.5px;color:#e6e2d9;margin:6px 0 0;}
+.top10-list{padding:4px 8px 16px;}
+.top10-item{display:flex;align-items:center;gap:11px;width:100%;padding:8px 8px;border:none;background:none;border-radius:10px;cursor:pointer;text-align:left;font-family:inherit;color:inherit;touch-action:manipulation;}
+.top10-item:hover{background:rgba(255,255,255,0.05);}
+.top10-rank{width:28px;flex-shrink:0;font-size:22px;font-weight:900;color:#FFD27A;text-align:center;}
+.top10-thumb{width:42px;height:62px;border-radius:5px;object-fit:cover;flex-shrink:0;background:#222;display:block;}
+.top10-info{flex:1;min-width:0;display:flex;flex-direction:column;}
+.top10-name{font-size:16px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.top10-dir{font-size:13px;color:#b4b0a7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.top10-score{flex-shrink:0;font-size:19px;font-weight:900;text-align:center;padding:4px 8px;border-radius:8px;line-height:1.1;}
+.top10-score small{display:block;font-size:9px;}
 .streaming-carousel-label{font-size:20px;font-weight:800;color:var(--text);margin:0 1.5rem 0.85rem;}
 .streaming-carousel-tv-icon{font-size:26px;vertical-align:middle;margin-right:2px;}
 .streaming-carousel{display:flex;gap:12px;overflow-x:auto;padding:0 1.5rem 10px;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:var(--red) rgba(255,255,255,0.08);}
@@ -841,6 +865,15 @@ footer span{color:var(--red);}
     <button class="btn btn-about" onclick="openAbout()"><span class="about-long">About Masala Meter</span><span class="about-short">About</span></button>
   </div>
 </header>
+
+<div class="streaming-carousel-section top10-section" id="top10Section" style="display:none">
+  <p class="streaming-carousel-label">🏆 Top 10 of <span id="top10Year"></span> <span class="top10-by">by language</span></p>
+  <div class="streaming-carousel top10-row" id="top10Row"></div>
+</div>
+
+<div class="modal-overlay" id="top10Modal" onclick="if(event.target===this)closeTop10()">
+  <div class="about-modal top10-modal" id="top10Content"></div>
+</div>
 
 <div class="streaming-carousel-section">
   <p class="streaming-carousel-label"><span class="streaming-carousel-tv-icon">📺</span> New on Streaming</p>
@@ -2289,6 +2322,7 @@ function applyMoviesData(data, fromCache) {
   updateNewReleasesBadge();
   populateYears();
   populatePlatforms();
+  renderTop10Row();
   if (!fromCache) {
     updateNewStreamingBadge();
     renderStreamingCarousel();
@@ -3589,6 +3623,77 @@ function addFromRec(title, year, cardEl) {
     if(cardEl){ const b = cardEl.querySelector(".rec-badge"); if(b) b.textContent = "✓ Added"; }
   }, 38000);
 }
+
+// =============================================
+// 🏆 TOP 10 OF THE YEAR, by language — Spotify-style cards above New on
+// Streaming; each opens a ranked list. Built from the loaded data every
+// time, so new reviews and re-scores move the rankings on their own.
+// =============================================
+const TOP10_LANGS = [
+  { lang: "Tamil", c1: "#E52020", c2: "#5a0a0a" },
+  { lang: "Hindi", c1: "#FF8A00", c2: "#5a2a00" },
+  { lang: "Malayalam", c1: "#10B981", c2: "#063b2a" },
+  { lang: "Telugu", c1: "#7C5CFC", c2: "#221552" },
+  { lang: "Kannada", c1: "#E0B000", c2: "#4a3a00" }
+];
+function top10List(lang, year) {
+  return allMovies
+    .filter(m => String(m.Language || "").trim().toLowerCase() === lang.toLowerCase() &&
+      parseInt(m.Year, 10) === year && Number(m.GauthamScore) > 0 && !isComingSoon(m))
+    .sort((a, b) => (Number(b.GauthamScore) - Number(a.GauthamScore)) || String(a.Title).localeCompare(String(b.Title)))
+    .slice(0, 10);
+}
+// This year once every language has 10 released films for it; until then
+// (e.g. early January) last year's lists.
+function top10Year() {
+  const y = new Date().getFullYear();
+  return TOP10_LANGS.every(l => top10List(l.lang, y).length >= 10) ? y : y - 1;
+}
+function renderTop10Row() {
+  const section = document.getElementById("top10Section");
+  if (!section || !allMovies.length) return;
+  const year = top10Year();
+  const cards = TOP10_LANGS.map(l => ({ l, list: top10List(l.lang, year) })).filter(x => x.list.length >= 3);
+  if (!cards.length) { section.style.display = "none"; return; }
+  document.getElementById("top10Year").textContent = year;
+  document.getElementById("top10Row").innerHTML = cards.map(({ l, list }) => {
+    const tiles = list.slice(0, 4).map(m => m.PosterURL
+      ? `<div><img src="${escapeAskHtml_(m.PosterURL)}" alt="" loading="lazy" onerror="this.remove()"></div>` : `<div></div>`).join("");
+    return `<button class="top10-card" style="background:linear-gradient(150deg,${l.c1},${l.c2})" onclick="openTop10('${l.lang}')">
+      <div class="top10-mosaic">${tiles}</div>
+      <div class="top10-lang">${l.lang}</div>
+      <div class="top10-sub">Top ${list.length} · ${year}</div>
+    </button>`;
+  }).join("");
+  section.style.display = "";
+}
+function openTop10(lang) {
+  const year = top10Year(), list = top10List(lang, year);
+  const l = TOP10_LANGS.find(x => x.lang === lang) || TOP10_LANGS[0];
+  window._top10Titles = list.map(m => m.Title);
+  document.getElementById("top10Content").innerHTML = `
+    <div class="top10-head" style="background:linear-gradient(180deg,${l.c1}cc,${l.c2}00)">
+      <div class="top10-head-row"><button class="top10-back" onclick="closeTop10()">‹ Back</button>
+        <button class="modal-close" style="position:relative;top:auto;right:auto;" onclick="closeTop10()">✕</button></div>
+      <h2 class="top10-title">${lang} · Top ${list.length} of ${year}</h2>
+      <p class="top10-desc">Ranked by Masala Meter score · tap a movie for its review</p>
+    </div>
+    <div class="top10-list">${list.map((m, i) => `
+      <button class="top10-item" onclick="openTop10Movie(${i})">
+        <span class="top10-rank">${i + 1}</span>
+        ${m.PosterURL ? `<img class="top10-thumb" src="${escapeAskHtml_(m.PosterURL)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">` : `<span class="top10-thumb"></span>`}
+        <span class="top10-info"><span class="top10-name">${escapeAskHtml_(m.Title)}</span><span class="top10-dir">${escapeAskHtml_(m.Director || "")}</span></span>
+        <span class="top10-score ${getTierClass(m.ConsensusTier, m.GauthamScore)}">${m.GauthamScore}<small>${getTierEmoji(m.ConsensusTier, m.GauthamScore)}</small></span>
+      </button>`).join("")}</div>`;
+  document.getElementById("top10Modal").classList.add("open");
+  document.getElementById("top10Content").scrollTop = 0;
+}
+function openTop10Movie(i) {
+  const title = (window._top10Titles || [])[i];
+  closeTop10();
+  if (title) openMovieByTitle(title);
+}
+function closeTop10() { document.getElementById("top10Modal").classList.remove("open"); }
 
 function openMovieByTitle(title) {
   const idx = (window._currentMovies||allMovies).findIndex(m => m.Title === title);
