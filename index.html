@@ -74,6 +74,63 @@ header{position:sticky;top:0;z-index:100;background:rgba(10,10,10,0.95);backdrop
 .btn-about:hover{background:rgba(22,201,94,0.16);color:#C5F23B;}
 .btn-songs{background:rgba(29,185,84,0.1);color:#1DB954;border:1.5px solid #1DB954;font-weight:700;}
 .btn-songs:hover{background:rgba(29,185,84,0.2);}
+.btn-games{background:rgba(255,176,32,0.12);color:#FFB020;border:1.5px solid #FFB020;font-weight:700;}
+.btn-games:hover{background:rgba(255,176,32,0.22);}
+.about-short{display:none;}
+@media(max-width:640px){.about-long{display:none;}.about-short{display:inline;}}
+/* 🎮 Masala Games */
+.games-modal{max-width:560px;}
+.gm-sub{font-size:15px;color:#d6d2c9;line-height:1.5;margin:0 0 14px;}
+.gm-game{display:block;width:100%;text-align:left;border-radius:16px;padding:16px;margin-bottom:12px;border:1px solid rgba(255,255,255,0.14);cursor:pointer;font-family:inherit;color:#f0ede6;touch-action:manipulation;}
+.gm-game b{display:block;font-size:19px;color:#fff;margin-bottom:4px;}.gm-game span{display:block;font-size:14.5px;color:#e0dcd3;line-height:1.45;}
+.gm-game i{display:inline-block;font-style:normal;font-size:12px;font-weight:800;background:rgba(255,255,255,0.12);padding:3px 9px;border-radius:10px;margin-top:9px;color:#FFD27A;}
+.gm-g1{background:linear-gradient(135deg,#5a1a1a,#2a0d0d);}.gm-g2{background:linear-gradient(135deg,#123a2a,#0b1f17);}.gm-g3{background:linear-gradient(135deg,#2b1f63,#141033);}
+.gm-back{background:none;border:none;color:#FFB020;font-size:15px;font-weight:700;cursor:pointer;padding:0 0 10px;font-family:inherit;}
+.gm-title{font-size:22px;color:#fff;margin:0 0 10px;}
+.gm-label{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:#C9A24B;font-weight:800;margin:14px 0 7px;}
+.gm-chips{display:flex;flex-wrap:wrap;gap:7px;}
+.gm-chip{font-family:inherit;font-size:14.5px;font-weight:700;padding:8px 13px;border-radius:18px;border:1.5px solid rgba(255,255,255,0.22);background:rgba(255,255,255,0.05);color:#e6e2d9;cursor:pointer;touch-action:manipulation;}
+.gm-chip.on{background:#FFB020;border-color:#FFB020;color:#2a1a00;}
+.gm-count{font-size:14px;color:#c4c0b7;margin:16px 0 8px;}
+.gm-start{display:block;width:100%;font-family:inherit;font-size:18px;font-weight:800;padding:14px;border-radius:14px;border:none;background:#E52020;color:#fff;cursor:pointer;margin-top:10px;touch-action:manipulation;}
+.gm-start:disabled{opacity:0.4;}
+.gm-end{display:block;margin:14px auto 0;background:none;border:none;color:#c4c0b7;font-size:14px;text-decoration:underline;cursor:pointer;font-family:inherit;}
+.gm-scorebar{display:flex;justify-content:space-between;font-weight:800;font-size:15px;color:#a8a69f;margin-bottom:8px;}.gm-scorebar .on{color:#FFD27A;}
+.gm-handover{background:#1c1414;border:2px dashed #FFB020;border-radius:18px;padding:22px 16px;text-align:center;font-size:24px;font-weight:900;color:#fff;margin:10px 0 6px;}
+.gm-handover span{display:block;font-size:15px;font-weight:500;color:#d6d2c9;margin-top:8px;line-height:1.45;}
+.gm-result{font-size:16px;color:#f0ede6;text-align:center;margin:8px 0;}
+.gm-timer{font-size:52px;font-weight:900;color:#FFB020;text-align:center;margin:4px 0;font-variant-numeric:tabular-nums;}.gm-timer.low{color:#ff5c5c;}
+.gm-card{background:#1c1414;border:2px solid #E52020;border-radius:20px;padding:26px 16px;text-align:center;margin:8px 0 14px;cursor:pointer;user-select:none;-webkit-user-select:none;}
+.gm-card-t{font-family:'Playfair Display',serif;font-size:34px;font-weight:900;color:#fff;line-height:1.15;}
+.gm-card-h{color:#d6d2c9;font-size:15px;margin-top:10px;line-height:1.5;}
+.gm-card-tip{color:#8a8780;font-size:12px;margin-top:10px;}
+.gm-card.hidden .gm-card-t,.gm-card.hidden .gm-card-h{filter:blur(14px);}
+.gm-row{display:flex;gap:10px;}
+.gm-ok,.gm-skip{flex:1;font-family:inherit;font-size:17px;font-weight:800;padding:14px;border-radius:14px;border:none;cursor:pointer;touch-action:manipulation;}
+.gm-ok{background:#1DB954;color:#04231d;}.gm-skip{background:#333;color:#fff;}
+.gm-vs{display:flex;gap:8px;align-items:stretch;}
+.gm-pc{flex:1;border-radius:14px;overflow:hidden;background:#1a1a1a;text-align:center;min-width:0;}
+.gm-post{position:relative;aspect-ratio:2/3;background:linear-gradient(180deg,#3a2a4a,#120c18);display:flex;align-items:flex-end;justify-content:center;}
+.gm-post img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+.gm-post span{position:relative;z-index:1;width:100%;padding:24px 6px 8px;background:linear-gradient(transparent,rgba(0,0,0,0.85));font-weight:800;font-size:15px;color:#fff;}
+.gm-pmeta{font-size:12.5px;color:#c4c0b7;padding-top:6px;}
+.gm-sc{font-size:30px;font-weight:900;color:#f0ede6;padding:4px 0 8px;}.gm-sc.gm-q{color:#FFB020;}.gm-sc.good{color:#10D96A;}.gm-sc.bad{color:#ff5c5c;}
+.gm-vs-mid{display:flex;align-items:center;font-weight:900;color:#8a8780;}
+.gm-hl{display:flex;flex-direction:column;gap:9px;margin-top:14px;}
+.gm-hi,.gm-lo{font-family:inherit;font-size:18px;font-weight:800;padding:14px;border-radius:14px;border:none;cursor:pointer;touch-action:manipulation;}
+.gm-hi{background:#10D96A;color:#032;}.gm-lo{background:#E52020;color:#fff;}
+.gm-final{text-align:center;padding:20px 0;color:#e6e2d9;font-size:16px;line-height:1.6;}.gm-final-big{font-size:28px;font-weight:900;color:#fff;margin-bottom:8px;}.gm-final-streak{margin-top:10px;color:#FFD27A;font-weight:800;}
+.gm-teams{display:flex;gap:8px;margin-bottom:10px;}.gm-teams div{flex:1;background:#141033;border-radius:10px;padding:7px;text-align:center;font-size:13px;font-weight:800;color:#c9b8ff;border:2px solid transparent;}
+.gm-teams div.on{border-color:#7C5CFC;}.gm-teams b{display:block;font-size:22px;color:#fff;}
+.gm-board{display:grid;gap:6px;}
+.gm-cat{background:#2b1f63;color:#fff;font-size:12px;font-weight:800;text-align:center;padding:8px 3px;border-radius:8px;min-height:38px;display:flex;align-items:center;justify-content:center;line-height:1.2;word-break:break-word;}
+.gm-pt{font-family:inherit;background:#1c1640;color:#FFD27A;font-weight:900;padding:14px 0;border-radius:8px;font-size:18px;border:none;cursor:pointer;touch-action:manipulation;}.gm-pt.done{opacity:0.22;cursor:default;}
+.gm-qcard{background:#1c1640;border:2px solid #7C5CFC;border-radius:16px;padding:16px;}
+.gm-qhead{font-size:12.5px;color:#c9b8ff;font-weight:800;margin-bottom:6px;text-transform:uppercase;letter-spacing:1px;}
+.gm-qq{font-size:18px;font-weight:700;color:#fff;line-height:1.4;margin-bottom:12px;}
+.gm-opt{display:block;width:100%;text-align:left;font-family:inherit;background:rgba(255,255,255,0.07);border:1.5px solid rgba(255,255,255,0.2);border-radius:10px;padding:12px 14px;margin-bottom:8px;font-size:16px;color:#f0ede6;cursor:pointer;touch-action:manipulation;}
+.gm-opt.right{background:rgba(16,217,106,0.22);border-color:#10D96A;}.gm-opt.wrong{background:rgba(229,32,32,0.22);border-color:#E52020;}
+.gm-note{font-size:13px;color:#c4c0b7;text-align:center;}
 .btn-howto{background:rgba(255,176,32,0.16);color:#FFB020;border:2.5px solid #FFB020;font-weight:900;padding:6px 12px;border-radius:50%;line-height:1;flex-shrink:0;font-size:18px;text-shadow:0 0 1px currentColor;}
 .btn-howto:hover{background:rgba(255,176,32,0.2);}
 
@@ -687,12 +744,25 @@ footer span{color:var(--red);}
   .logo-sub-full{display:none;}
   .logo-sub-short{display:inline;}
   .btn{padding:8px 12px;font-size:13px;}
+  /* Four header buttons (❓ Songs Games About) must fit a phone's width. */
+  header{padding:0 10px;}
+  .header-actions{gap:6px;}
+  .header-actions .btn{padding:7px 8px;font-size:12.5px;}
+  .header-actions .btn-howto{padding:5px 9px;font-size:16px;}
   .modal-poster{max-height:38vh;border-radius:0;}
   .modal-poster-placeholder{border-radius:0;}
   .modal-title{font-size:1.5rem;}
   .add-modal{padding:1.5rem 1.25rem;}
   .add-input{font-size:16px;}
   .add-suggestion-item, .suggestion-item{padding:10px;}
+}
+@media(max-width:360px){
+  header{padding:0 6px;}
+  .logo{font-size:17px;}
+  .logo span{font-size:7px;letter-spacing:1.5px;}
+  .header-actions{gap:3px;}
+  .header-actions .btn{padding:6px 4px;font-size:11px;}
+  .header-actions .btn-howto{padding:4px 7px;font-size:14px;}
 }
 @media(max-width:400px){
   .filter-btn{padding:6px 10px;font-size:11px;}
@@ -766,7 +836,8 @@ footer span{color:var(--red);}
   <div class="header-actions">
     <button class="btn btn-howto" onclick="openHowTo()" aria-label="How to use this site" title="How to use this site">❓</button>
     <button class="btn btn-songs" onclick="openSongs()">♪ Songs</button>
-    <button class="btn btn-about" onclick="openAbout()">About Masala Meter</button>
+    <button class="btn btn-games" onclick="openGames()">🎮 Games</button>
+    <button class="btn btn-about" onclick="openAbout()"><span class="about-long">About Masala Meter</span><span class="about-short">About</span></button>
   </div>
 </header>
 
@@ -1051,6 +1122,16 @@ footer span{color:var(--red);}
 </div>
 
 <!-- Songs Modal -->
+<div class="modal-overlay" id="gamesModal" onclick="if(event.target===this)closeGames()">
+  <div class="about-modal games-modal">
+    <div class="about-header">
+      <h2 class="about-title" style="font-size:1.8rem;">🎮 Masala Games</h2>
+      <button class="modal-close" style="position:relative;top:auto;right:auto;" onclick="closeGames()">✕</button>
+    </div>
+    <div id="gamesBody"></div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="songsModal" onclick="closeModalOverlay(event,'songsModal')">
   <div class="about-modal songs-modal">
     <div class="about-header">
@@ -4883,5 +4964,370 @@ function backToSearch() {
   update();
 })();
 </script>
+<script>
+// =============================================
+// 🎮 MASALA GAMES — Dumb Charades, Higher or Lower, Masala Quiz Board.
+// Everything is generated from the movies already on the page (allMovies):
+// no AI calls, no server, works offline in the app too.
+// =============================================
+var GM = { view: "hub", lang: "All", era: "any", easy: true };
+var GM_LANGS = ["All", "Tamil", "Telugu", "Malayalam", "Hindi", "Kannada"];
+var GM_ERAS = [["any", "Any era"], ["classic", "Before 2000"], ["2000s", "2000s"], ["2010s", "2010 onwards"]];
+
+function gmEsc(s) { return escapeAskHtml_(String(s == null ? "" : s)); }
+function gmShuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function gmPick(a) { return a[Math.floor(Math.random() * a.length)]; }
+function gmVotes(m) {
+  const s = String(m.IMDbVotes || "").replace(/,/g, "").trim().toUpperCase();
+  const x = s.match(/^([\d.]+)\s*([KM]?)/); if (!x) return 0;
+  return Math.round(parseFloat(x[1]) * (x[2] === "K" ? 1e3 : x[2] === "M" ? 1e6 : 1));
+}
+function gmYear(m) { return parseInt(m.Year, 10) || 0; }
+function gmScore(m) { return Number(m.GauthamScore) || 0; }
+function gmLead(m, n) { return String(m.Cast || "").split(",").map(s => s.trim()).filter(Boolean).slice(0, n || 2); }
+function gmBuzz(style) {
+  try { const H = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Haptics; if (H) { H.impact({ style: style || "light" }).catch(() => {}); return; } } catch (e) {}
+  try { if (navigator.vibrate) navigator.vibrate(style === "heavy" ? 200 : 30); } catch (e) {}
+}
+
+// Movies to play with, after the language / era / "well-known only" choices.
+function gmPool(opts) {
+  opts = opts || GM;
+  let p = (allMovies || []).filter(m => m.Title && gmScore(m) > 0 && !isComingSoon(m));
+  if (opts.lang && opts.lang !== "All") p = p.filter(m => String(m.Language || "").toLowerCase() === opts.lang.toLowerCase());
+  const y = m => gmYear(m);
+  if (opts.era === "classic") p = p.filter(m => y(m) && y(m) < 2000);
+  else if (opts.era === "2000s") p = p.filter(m => y(m) >= 2000 && y(m) < 2010);
+  else if (opts.era === "2010s") p = p.filter(m => y(m) >= 2010);
+  if (opts.easy) { const famous = p.filter(m => gmVotes(m) >= 5000); if (famous.length >= 20) p = famous; }
+  return p;
+}
+
+function openGames() {
+  document.getElementById("gamesModal").classList.add("open");
+  gmHub();
+}
+function closeGames() {
+  clearInterval(GM.timer);
+  document.getElementById("gamesModal").classList.remove("open");
+}
+function gmRender(html) {
+  const body = document.getElementById("gamesBody");
+  body.innerHTML = html;
+  const box = body.closest(".about-modal"); if (box) box.scrollTop = 0;
+}
+function gmBack() { return `<button class="gm-back" onclick="gmHub()">‹ All games</button>`; }
+
+function gmHub() {
+  clearInterval(GM.timer);
+  GM.view = "hub";
+  gmRender(`
+    <p class="gm-sub">Play with the ${(allMovies || []).filter(m => gmScore(m) > 0).length}+ films we've reviewed.</p>
+    <button class="gm-game gm-g1" onclick="gmSetup('charades')"><b>🎭 Dumb Charades</b><span>Pass the phone. Act out the movie on screen — your team guesses before time runs out.</span><i>Party · 2 teams</i></button>
+    <button class="gm-game gm-g2" onclick="gmSetup('hl')"><b>📈 Higher or Lower</b><span>Which film scored higher on the Masala Meter? Keep your streak going.</span><i>Solo · quick</i></button>
+    <button class="gm-game gm-g3" onclick="gmSetup('quiz')"><b>🏆 Masala Quiz Board</b><span>Pick a category and points — directors, stars, songs, years. Play solo or as two teams.</span><i>Solo or 2 teams</i></button>`);
+}
+
+// ---- Setup screen (shared) ----
+function gmChips(name, items, current) {
+  return `<div class="gm-chips">${items.map(([v, label]) =>
+    `<button class="gm-chip ${String(v) === String(current) ? "on" : ""}" onclick="gmSet('${name}','${v}')">${label}</button>`).join("")}</div>`;
+}
+function gmSet(name, v) {
+  if (name === "easy") GM.easy = v === "1";
+  else if (name === "secs") GM.secs = Number(v);
+  else if (name === "teams") GM.teams = Number(v);
+  else GM[name] = v;
+  gmSetup(GM.game);
+}
+function gmSetup(game) {
+  clearInterval(GM.timer);
+  GM.game = game; GM.view = "setup";
+  if (!GM.secs) GM.secs = 60;
+  if (!GM.teams) GM.teams = 2;
+  const titles = { charades: "🎭 Dumb Charades", hl: "📈 Higher or Lower", quiz: "🏆 Masala Quiz Board" };
+  const n = gmPool().length;
+  let extra = "";
+  if (game === "charades") {
+    extra = `<div class="gm-label">Movies</div>${gmChips("easy", [["1", "Well-known only"], ["0", "All movies"]], GM.easy ? "1" : "0")}
+             <div class="gm-label">Time per turn</div>${gmChips("secs", [["30", "30 sec"], ["60", "60 sec"], ["90", "90 sec"]], GM.secs)}`;
+  } else if (game === "quiz") {
+    extra = `<div class="gm-label">Players</div>${gmChips("teams", [["1", "Solo"], ["2", "2 teams"]], GM.teams)}`;
+  }
+  const enough = n >= (game === "quiz" ? 24 : 8);
+  gmRender(`${gmBack()}
+    <h3 class="gm-title">${titles[game]}</h3>
+    <div class="gm-label">Language</div>${gmChips("lang", GM_LANGS.map(l => [l, l]), GM.lang)}
+    <div class="gm-label">Era</div>${gmChips("era", GM_ERAS, GM.era)}
+    ${extra}
+    <p class="gm-count">${enough ? `${n} movies to play with` : `Only ${n} movies match — pick a wider language or era.`}</p>
+    <button class="gm-start" ${enough ? "" : "disabled"} onclick="gmStart()">Start ▶</button>`);
+}
+function gmStart() {
+  if (GM.game === "charades") gmCharadesStart();
+  else if (GM.game === "hl") gmHlStart();
+  else gmQuizStart();
+}
+
+// ---- 🎭 Dumb Charades: one movie per turn, teams alternate ----
+function gmCharadesStart() {
+  GM.c = { score: [0, 0], team: 0, round: 1, used: {}, pool: gmShuffle(gmPool()) };
+  gmCharadesHandover();
+}
+function gmCharadesNext() {
+  const c = GM.c;
+  let m = c.pool.find(x => !c.used[x.Title]);
+  if (!m) { c.used = {}; m = c.pool[0]; }
+  c.used[m.Title] = true;
+  return m;
+}
+function gmScoreBar() {
+  const c = GM.c;
+  return `<div class="gm-scorebar"><span class="${c.team === 0 ? "on" : ""}">Team A: ${c.score[0]}</span><span>Round ${c.round}</span><span class="${c.team === 1 ? "on" : ""}">Team B: ${c.score[1]}</span></div>`;
+}
+function gmCharadesHandover(msg) {
+  clearInterval(GM.timer);
+  const c = GM.c, team = c.team === 0 ? "A" : "B";
+  gmRender(`${gmBack()}${gmScoreBar()}
+    ${msg ? `<p class="gm-result">${msg}</p>` : ""}
+    <div class="gm-handover">Team ${team}'s turn<br><span>Pick someone to act. Give them the phone — only they should see the next screen.</span></div>
+    <button class="gm-start" onclick="gmCharadesTurn()">I'm acting — show me the movie</button>
+    <button class="gm-end" onclick="gmCharadesEnd()">End game</button>`);
+}
+function gmCharadesTurn() {
+  const c = GM.c, m = gmCharadesNext();
+  c.movie = m; c.left = GM.secs; c.hidden = false;
+  const words = String(m.Title).trim().split(/\s+/).length;
+  const hint = [m.Language, m.Year, `${words} word${words > 1 ? "s" : ""}`].filter(Boolean).join(" · ");
+  gmRender(`${gmScoreBar()}
+    <div class="gm-timer" id="gmTimer">${gmFmt(c.left)}</div>
+    <div class="gm-card" id="gmCard" onclick="gmCharadesToggle()">
+      <div class="gm-card-t">${gmEsc(m.Title)}</div>
+      <div class="gm-card-h">${gmEsc(hint)}<br>${gmEsc(gmLead(m, 2).join(", "))}</div>
+      <div class="gm-card-tip">Tap to hide</div>
+    </div>
+    <div class="gm-row"><button class="gm-ok" onclick="gmCharadesGot()">✓ Got it</button><button class="gm-skip" onclick="gmCharadesSkip()">⏭ New movie</button></div>`);
+  clearInterval(GM.timer);
+  GM.timer = setInterval(() => {
+    c.left--;
+    const t = document.getElementById("gmTimer");
+    if (t) { t.textContent = gmFmt(Math.max(0, c.left)); t.classList.toggle("low", c.left <= 10); }
+    if (c.left <= 0) { clearInterval(GM.timer); gmBuzz("heavy"); gmCharadesAfter(false); }
+  }, 1000);
+}
+function gmFmt(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+function gmCharadesToggle() {
+  const card = document.getElementById("gmCard"); if (!card) return;
+  GM.c.hidden = !GM.c.hidden; card.classList.toggle("hidden", GM.c.hidden);
+  card.querySelector(".gm-card-tip").textContent = GM.c.hidden ? "Tap to show" : "Tap to hide";
+}
+function gmCharadesSkip() {
+  const c = GM.c, m = gmCharadesNext(); c.movie = m;
+  const words = String(m.Title).trim().split(/\s+/).length;
+  const card = document.getElementById("gmCard");
+  card.querySelector(".gm-card-t").textContent = m.Title;
+  card.querySelector(".gm-card-h").innerHTML = gmEsc([m.Language, m.Year, `${words} word${words > 1 ? "s" : ""}`].filter(Boolean).join(" · ")) + "<br>" + gmEsc(gmLead(m, 2).join(", "));
+  gmBuzz();
+}
+function gmCharadesGot() { clearInterval(GM.timer); gmBuzz("medium"); gmCharadesAfter(true); }
+function gmCharadesAfter(got) {
+  const c = GM.c, team = c.team === 0 ? "A" : "B", title = c.movie.Title;
+  if (got) c.score[c.team]++;
+  const msg = got ? `🎉 Team ${team} got it — <b>${gmEsc(title)}</b>! +1` : `⏰ Time's up! It was <b>${gmEsc(title)}</b>.`;
+  if (c.team === 1) c.round++;
+  c.team = 1 - c.team;
+  gmCharadesHandover(msg);
+}
+function gmCharadesEnd() {
+  clearInterval(GM.timer);
+  const [a, b] = GM.c.score;
+  const winner = a === b ? "It's a tie! 🤝" : (a > b ? "Team A wins! 🏆" : "Team B wins! 🏆");
+  gmRender(`${gmBack()}<div class="gm-final"><div class="gm-final-big">${winner}</div><div>Team A ${a} · Team B ${b}</div></div>
+    <button class="gm-start" onclick="gmCharadesStart()">Play again</button>`);
+}
+
+// ---- 📈 Higher or Lower ----
+function gmHlStart() {
+  const pool = gmShuffle(gmPool());
+  GM.h = { pool, i: 1, streak: 0, left: pool[0] };
+  GM.h.right = gmHlNextRight();
+  gmHlRender();
+}
+function gmHlNextRight() {
+  const h = GM.h;
+  for (let k = 0; k < h.pool.length; k++) {
+    const m = h.pool[(h.i + k) % h.pool.length];
+    if (m.Title !== h.left.Title && gmScore(m) !== gmScore(h.left)) { h.i = (h.i + k + 1) % h.pool.length; return m; }
+  }
+  return h.pool[(h.i++) % h.pool.length];
+}
+function gmBest() { try { return Number(localStorage.getItem("gm_hl_best_v1") || 0); } catch (e) { return 0; } }
+function gmPoster(m, scoreHtml) {
+  const img = m.PosterURL ? `<img src="${gmEsc(m.PosterURL)}" alt="" onerror="this.remove()">` : "";
+  return `<div class="gm-pc"><div class="gm-post">${img}<span>${gmEsc(m.Title)}</span></div>
+    <div class="gm-pmeta">${gmEsc([m.Language, m.Year].filter(Boolean).join(" · "))}</div>${scoreHtml}</div>`;
+}
+function gmHlRender(revealed) {
+  const h = GM.h;
+  const rightScore = revealed ? `<div class="gm-sc ${revealed}">${gmScore(h.right)}</div>` : `<div class="gm-sc gm-q">?</div>`;
+  gmRender(`${gmBack()}
+    <div class="gm-scorebar"><span class="on">🔥 Streak: ${h.streak}</span><span>Best: ${gmBest()}</span></div>
+    <p class="gm-sub">Did <b>${gmEsc(h.right.Title)}</b> score higher or lower than <b>${gmEsc(h.left.Title)}</b>?</p>
+    <div class="gm-vs">${gmPoster(h.left, `<div class="gm-sc">${gmScore(h.left)}</div>`)}<div class="gm-vs-mid">vs</div>${gmPoster(h.right, rightScore)}</div>
+    ${revealed ? "" : `<div class="gm-hl"><button class="gm-hi" onclick="gmHlGuess(1)">▲ Higher</button><button class="gm-lo" onclick="gmHlGuess(-1)">▼ Lower</button></div>`}`);
+}
+function gmHlGuess(dir) {
+  const h = GM.h, a = gmScore(h.left), b = gmScore(h.right);
+  const right = b === a || (dir > 0 ? b > a : b < a);
+  gmHlRender(right ? "good" : "bad");
+  if (right) {
+    h.streak++; gmBuzz();
+    try { if (h.streak > gmBest()) localStorage.setItem("gm_hl_best_v1", String(h.streak)); } catch (e) {}
+    setTimeout(() => { h.left = h.right; h.right = gmHlNextRight(); gmHlRender(); }, 1100);
+  } else {
+    gmBuzz("heavy");
+    setTimeout(() => {
+      gmRender(`${gmBack()}<div class="gm-final"><div class="gm-final-big">Game over</div>
+        <div><b>${gmEsc(h.right.Title)}</b> scored ${b} — ${b > a ? "higher" : "lower"} than ${gmEsc(h.left.Title)} (${a}).</div>
+        <div class="gm-final-streak">Your streak: ${h.streak} · Best: ${gmBest()}</div></div>
+        <button class="gm-start" onclick="gmHlStart()">Play again</button>`);
+    }, 1300);
+  }
+}
+
+// ---- 🏆 Masala Quiz Board: 4 categories × 100/200/300 ----
+function gmOptions(correct, others) {
+  const opts = [correct];
+  for (const o of gmShuffle(others)) { if (opts.length >= 4) break; if (!opts.includes(o)) opts.push(o); }
+  return opts.length === 4 ? gmShuffle(opts) : null;
+}
+// Three questions for one category, easiest (best-known film) first.
+function gmQuizCategory(type, pool) {
+  const byFame = arr => arr.slice().sort((x, y) => gmVotes(y) - gmVotes(x));
+  const titles = pool.map(m => m.Title);
+  const qs = [];
+  if (type.kind === "director" || type.kind === "actor") {
+    const has = m => type.kind === "director" ? String(m.Director || "").includes(type.name) : gmLead(m, 3).includes(type.name);
+    // Wrong answers must not involve them at all (not even further down the cast).
+    const anyPart = m => String(m.Director || "").includes(type.name) || String(m.Cast || "").includes(type.name);
+    const theirs = byFame(pool.filter(has)), notTheirs = pool.filter(m => !anyPart(m)).map(m => m.Title);
+    for (const m of theirs) {
+      if (qs.length >= 3) break;
+      const opts = gmOptions(m.Title, notTheirs);
+      if (opts) qs.push({ q: type.kind === "director" ? `Which of these films did ${type.name} direct?` : `Which of these films stars ${type.name}?`, opts, a: m.Title });
+    }
+  } else if (type.kind === "songs") {
+    const withSongs = byFame(pool.filter(m => String(m.HitSongs || "").trim()));
+    for (const m of withSongs) {
+      if (qs.length >= 3) break;
+      const song = String(m.HitSongs).split(",")[0].trim();
+      if (!song || song.length > 40) continue;
+      const opts = gmOptions(m.Title, titles.filter(t => t !== m.Title));
+      if (opts) qs.push({ q: `The song “${song}” is from which film?`, opts, a: m.Title });
+    }
+  } else if (type.kind === "cast") {
+    for (const m of byFame(pool)) {
+      if (qs.length >= 3) break;
+      const lead = gmLead(m, 2); if (lead.length < 2 || !gmYear(m)) continue;
+      const opts = gmOptions(m.Title, titles.filter(t => t !== m.Title));
+      if (opts) qs.push({ q: `${lead[0]} and ${lead[1]} star in this ${gmYear(m)} film.`, opts, a: m.Title });
+    }
+  } else if (type.kind === "year") {
+    for (const m of byFame(pool)) {
+      if (qs.length >= 3) break;
+      const y = gmYear(m); if (!y) continue;
+      const opts = gmOptions(String(y), [y - 3, y - 2, y - 1, y + 1, y + 2, y + 3].map(String));
+      if (opts) qs.push({ q: `In which year was “${m.Title}” released?`, opts, a: String(y) });
+    }
+  } else if (type.kind === "meter") {
+    for (let k = 0; k < 12 && qs.length < 3; k++) {
+      const four = gmShuffle(pool).slice(0, 4);
+      if (four.length < 4 || new Set(four.map(gmScore)).size < 4) continue;
+      const best = four.reduce((x, y) => gmScore(y) > gmScore(x) ? y : x);
+      qs.push({ q: "Which of these scored highest on the Masala Meter?", opts: four.map(m => m.Title), a: best.Title, note: four.map(m => `${m.Title} ${gmScore(m)}`).join(" · ") });
+    }
+  }
+  return qs.length === 3 ? qs : null;
+}
+function gmQuizBoard() {
+  const pool = gmPool({ lang: GM.lang, era: GM.era, easy: false });
+  // Directors / stars with the most films here (so categories are recognisable), shuffled among the top few.
+  const count = (key) => { const c = {}; pool.forEach(m => key(m).forEach(k => { if (k) c[k] = (c[k] || 0) + 1; }));
+    return gmShuffle(Object.entries(c).filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k]) => k)); };
+  const directors = gmShuffle(count(m => [String(m.Director || "").split(",")[0].trim()]));
+  const actors = gmShuffle(count(m => gmLead(m, 1)));
+  const wants = [];
+  if (directors[0]) wants.push({ kind: "director", name: directors[0], label: directors[0] });
+  if (actors[0]) wants.push({ kind: "actor", name: actors[0], label: actors[0] });
+  wants.push({ kind: "songs", label: "Hit Songs" });
+  wants.push(gmPick([{ kind: "cast", label: "Name the Film" }, { kind: "year", label: "Release Year" }, { kind: "meter", label: "Masala Meter" }]));
+  const spare = [{ kind: "cast", label: "Name the Film" }, { kind: "year", label: "Release Year" }, { kind: "meter", label: "Masala Meter" },
+    ...(directors[1] ? [{ kind: "director", name: directors[1], label: directors[1] }] : []), ...(actors[1] ? [{ kind: "actor", name: actors[1], label: actors[1] }] : [])];
+  const cats = [];
+  for (const t of wants.concat(gmShuffle(spare))) {
+    if (cats.length >= 4) break;
+    if (cats.some(c => c.label === t.label)) continue;
+    const qs = gmQuizCategory(t, pool);
+    if (qs) cats.push({ label: t.label, qs: qs.map((q, i) => Object.assign(q, { pts: (i + 1) * 100, done: false })) });
+  }
+  return cats;
+}
+function gmQuizStart() {
+  const cats = gmQuizBoard();
+  if (cats.length < 3) { gmRender(`${gmBack()}<p class="gm-sub">Not enough movies for a quiz with these choices — try "All" languages or "Any era".</p>`); return; }
+  GM.q = { cats, score: [0, 0], team: 0 };
+  gmQuizRender();
+}
+function gmQuizTeams() {
+  const q = GM.q;
+  if (GM.teams === 1) return `<div class="gm-teams"><div class="on">Your score<b>${q.score[0]}</b></div></div>`;
+  return `<div class="gm-teams"><div class="${q.team === 0 ? "on" : ""}">Team A<b>${q.score[0]}</b></div><div class="${q.team === 1 ? "on" : ""}">Team B<b>${q.score[1]}</b></div></div>`;
+}
+function gmQuizRender() {
+  const q = GM.q;
+  const left = q.cats.reduce((n, c) => n + c.qs.filter(x => !x.done).length, 0);
+  if (!left) return gmQuizEnd();
+  const cols = q.cats.length;
+  let grid = q.cats.map(c => `<div class="gm-cat">${gmEsc(c.label)}</div>`).join("");
+  for (let r = 0; r < 3; r++) grid += q.cats.map((c, ci) => {
+    const x = c.qs[r];
+    return `<button class="gm-pt ${x.done ? "done" : ""}" ${x.done ? "disabled" : ""} onclick="gmQuizAsk(${ci},${r})">${x.pts}</button>`;
+  }).join("");
+  gmRender(`${gmBack()}${gmQuizTeams()}
+    ${GM.teams === 2 ? `<p class="gm-sub" style="text-align:center">Team ${q.team === 0 ? "A" : "B"}, pick a square</p>` : ""}
+    <div class="gm-board" style="grid-template-columns:repeat(${cols},1fr)">${grid}</div>
+    <button class="gm-end" onclick="gmQuizEnd()">End game</button>`);
+}
+function gmQuizAsk(ci, r) {
+  const q = GM.q, c = q.cats[ci], x = c.qs[r];
+  GM.q.cur = { ci, r };
+  gmRender(`${gmQuizTeams()}<div class="gm-qcard"><div class="gm-qhead">${gmEsc(c.label)} · ${x.pts}</div>
+    <div class="gm-qq">${gmEsc(x.q)}</div>
+    ${x.opts.map((o, i) => `<button class="gm-opt" onclick="gmQuizAnswer(${i})">${gmEsc(o)}</button>`).join("")}</div>`);
+}
+function gmQuizAnswer(i) {
+  const q = GM.q, { ci, r } = q.cur, x = q.cats[ci].qs[r];
+  const chosen = x.opts[i], right = chosen === x.a;
+  x.done = true;
+  if (right) { q.score[GM.teams === 2 ? q.team : 0] += x.pts; gmBuzz("medium"); } else gmBuzz("heavy");
+  document.querySelectorAll(".gm-opt").forEach((b, k) => {
+    b.disabled = true;
+    if (x.opts[k] === x.a) b.classList.add("right");
+    else if (k === i) b.classList.add("wrong");
+  });
+  const box = document.querySelector(".gm-qcard");
+  box.insertAdjacentHTML("beforeend", `<p class="gm-result">${right ? `✅ Correct! +${x.pts}` : `❌ It was <b>${gmEsc(x.a)}</b>`}</p>
+    ${x.note ? `<p class="gm-note">${gmEsc(x.note)}</p>` : ""}
+    <button class="gm-start" onclick="gmQuizContinue()">Continue</button>`);
+}
+function gmQuizContinue() { if (GM.teams === 2) GM.q.team = 1 - GM.q.team; gmQuizRender(); }
+function gmQuizEnd() {
+  const [a, b] = GM.q.score;
+  const big = GM.teams === 1 ? `You scored ${a}` : (a === b ? "It's a tie! 🤝" : (a > b ? "Team A wins! 🏆" : "Team B wins! 🏆"));
+  gmRender(`${gmBack()}<div class="gm-final"><div class="gm-final-big">${big}</div>${GM.teams === 2 ? `<div>Team A ${a} · Team B ${b}</div>` : ""}</div>
+    <button class="gm-start" onclick="gmQuizStart()">New board</button>`);
+}
+</script>
+
 </body>
 </html>
