@@ -2,10 +2,17 @@
   "appId": "com.masalameter.app",
   "appName": "Masala Meter",
   "webDir": "www",
+  "backgroundColor": "#0a0a0a",
   "server": {
     "url": "https://masalameterratings.com/",
     "androidScheme": "https",
-    "cleartext": false
+    "cleartext": false,
+    "allowNavigation": [
+      "masalameterratings.com",
+      "www.masalameterratings.com",
+      "gvgfr.github.io"
+    ],
+    "errorPath": "error.html"
   },
   "android": {
     "allowMixedContent": false
