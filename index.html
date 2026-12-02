@@ -4967,7 +4967,7 @@ function backToSearch() {
 </script>
 <script>
 // =============================================
-// 🎮 MASALA GAMES — Dumb Charades, Higher or Lower, Masala Quiz Board.
+// 🎮 MASALA GAMES — Dumb Charades, Higher or Lower, Filmy Face-off.
 // Everything is generated from the movies already on the page (allMovies):
 // no AI calls, no server, works offline in the app too.
 // =============================================
@@ -5026,7 +5026,7 @@ function gmHub() {
     <p class="gm-sub">Play with the ${(allMovies || []).filter(m => gmScore(m) > 0).length}+ films we've reviewed.</p>
     <button class="gm-game gm-g1" onclick="gmSetup('charades')"><b>🎭 Dumb Charades</b><span>Pass the phone. Act out the movie on screen — your team guesses before time runs out.</span><i>Party · 2 teams · Choose language</i></button>
     <button class="gm-game gm-g2" onclick="gmSetup('hl')"><b>📈 Higher or Lower</b><span>Which film scored higher on the Masala Meter? Keep your streak going.</span><i>Solo · quick · Choose language</i></button>
-    <button class="gm-game gm-g3" onclick="gmSetup('quiz')"><b>🏆 Masala Quiz Board</b><span>Pick a category and points — directors, stars, songs, years. Play solo or as two teams.</span><i>Solo or 2 teams · Choose language</i></button>`);
+    <button class="gm-game gm-g3" onclick="gmSetup('quiz')"><b>🏆 Filmy Face-off</b><span>Pick a category and points — directors, stars, songs, years. Play solo or as two teams.</span><i>Solo or 2 teams · Choose language</i></button>`);
 }
 
 // ---- Setup screen (shared) ----
@@ -5046,7 +5046,7 @@ function gmSetup(game) {
   GM.game = game; GM.view = "setup";
   if (!GM.secs) GM.secs = 60;
   if (!GM.teams) GM.teams = 2;
-  const titles = { charades: "🎭 Dumb Charades", hl: "📈 Higher or Lower", quiz: "🏆 Masala Quiz Board" };
+  const titles = { charades: "🎭 Dumb Charades", hl: "📈 Higher or Lower", quiz: "🏆 Filmy Face-off" };
   const n = gmPool().length;
   let extra = "";
   if (game === "charades") {
@@ -5205,7 +5205,7 @@ function gmHlGuess(dir) {
   }
 }
 
-// ---- 🏆 Masala Quiz Board: 4 categories × 100/200/300 ----
+// ---- 🏆 Filmy Face-off: 4 categories × 100/200/300 ----
 function gmOptions(correct, others) {
   const opts = [correct];
   for (const o of gmShuffle(others)) { if (opts.length >= 4) break; if (!opts.includes(o)) opts.push(o); }
