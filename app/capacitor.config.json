@@ -12,7 +12,7 @@
       "www.masalameterratings.com",
       "gvgfr.github.io"
     ],
-    "errorPath": "error.html"
+    "errorPath": "offline.html"
   },
   "android": {
     "allowMixedContent": false

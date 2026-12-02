@@ -79,6 +79,12 @@ npx cap open ios
 ```
 
 That opens `ios/App/App.xcworkspace` in Xcode.
+
+`npx cap sync` (and `cap copy`) automatically runs `scripts/prepare-offline.js`
+first (the `capacitor:copy:before` hook in package.json). It bundles a copy of
+the site plus movies-snapshot.json into `www/offline.html`, which the app opens
+when the live site can't be reached (`server.errorPath`). Always `git pull`
+before syncing so that bundled copy is current.
 1. Select the "App" target → Signing & Capabilities → check "Automatically
    manage signing" → pick your Developer Program team.
 2. Set the version/build number (Target → General) if this isn't the first submission.

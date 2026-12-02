@@ -513,6 +513,15 @@ footer span{color:var(--red);}
 .song-detail-title{font-size:1.4rem;margin:0 0 4px;}
 .song-detail-meta{font-size:14.5px;color:#c4c0b7;margin:2px 0;}
 .song-detail-links{display:flex;flex-direction:column;gap:10px;margin-top:1.25rem;}
+/* App-only: My List / Watched / streaming alerts */
+.mm-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 1.1rem;}
+.mm-btn{font-family:'Inter',sans-serif;font-size:15px;font-weight:700;padding:9px 14px;border-radius:20px;border:1.5px solid rgba(255,255,255,0.25);background:rgba(255,255,255,0.06);color:#f0ede6;cursor:pointer;touch-action:manipulation;}
+.mm-btn.on{background:#E52020;border-color:#E52020;color:#fff;}
+.mm-btn-alert.on{background:#7C5CFC;border-color:#7C5CFC;}
+.mm-mark{position:absolute;top:8px;right:8px;z-index:3;width:30px;height:30px;border-radius:50%;background:rgba(229,32,32,0.95);color:#fff;font-size:16px;font-weight:800;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px rgba(0,0,0,0.5);}
+.mm-mark-empty{display:none;}
+.mm-offline{position:sticky;top:0;z-index:120;background:#3a2a06;color:#FFE27A;font-size:15px;font-weight:600;padding:10px 14px;text-align:center;}
+.mm-offline button{margin-left:8px;background:#FFE27A;color:#2a1a00;border:none;border-radius:14px;padding:5px 12px;font-weight:800;font-size:14px;}
 .to-search-btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent;position:fixed;right:16px;bottom:calc(20px + env(safe-area-inset-bottom,0px));z-index:150;display:flex;align-items:center;gap:6px;background:#FFE27A;color:#1a1206;border:2px solid #fff3c4;border-radius:28px;padding:12px 18px;font-size:16px;font-weight:800;font-family:'Inter',sans-serif;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,0.6);opacity:0;transform:translateY(20px);pointer-events:none;transition:opacity 0.2s,transform 0.2s;}
 .to-search-btn.show{opacity:1;transform:translateY(0);pointer-events:auto;}
 .to-search-btn:active{transform:scale(0.96);}
@@ -2165,6 +2174,9 @@ let sharedLinkHandled = false;
 // Theaters do — those are exactly the sections a stale answer looks wrong
 // in, per the earlier bug report.
 function applyMoviesData(data, fromCache) {
+  // The app's offline copy never gets live data, so its saved list is the
+  // best there is: fill the "right now" carousels from it too.
+  if (fromCache && mmIsOfflineCopy()) fromCache = false;
   // Only show fully-processed movies — skip rows that have a title but no
   // score yet (incomplete/stuck entries that would render as blank cards).
   // Coming Soon rows are the one deliberate exception: they never HAVE a
@@ -2303,6 +2315,13 @@ async function loadMovies() {
     // which still wait on livePromise below since a many-hours-stale
     // snapshot is exactly where "new on streaming right now" could be
     // wrong, not just old.
+    // In the app: the latest list saved on the phone (matters most in the
+    // offline copy, which has its own empty browser storage).
+    if (!renderedFromCache && isNativeApp()) {
+      const saved = await mmReadMoviesCache_();
+      if (saved && !lastRenderedMoviesRaw) { applyMoviesData(saved, true); renderedFromCache = true; }
+    }
+
     if (!renderedFromCache) {
       try {
         const snapRes = await fetch("movies-snapshot.json");
@@ -2323,6 +2342,8 @@ async function loadMovies() {
     if (dataRaw !== lastRenderedMoviesRaw) {
       applyMoviesData(data);
       lastRenderedMoviesRaw = dataRaw;
+      mmWriteMoviesCache_(dataRaw);
+      mmCheckStreamingAlerts();
     }
     try { localStorage.setItem(MOVIES_CACHE_KEY, JSON.stringify(data)); } catch(err) { /* storage unavailable/full — non-fatal */ }
   } catch(err) {
@@ -2697,6 +2718,10 @@ function renderMovies(movies) {
   window._currentMovies = movies;
   const grid = document.getElementById("moviesGrid");
   if(!movies.length){
+    if ((currentFilter === "my-list" || currentFilter === "watched") && !(document.getElementById("searchInput")?.value || "").trim()) {
+      grid.innerHTML = mmEmptyHtml_(currentFilter);
+      return;
+    }
     const currentQuery = (document.getElementById("searchInput")?.value || "").trim();
     const safeQuery = jsAttrEscape(currentQuery);
     grid.innerHTML = `<div class="empty" style="grid-column:1/-1">
@@ -2725,6 +2750,7 @@ function renderMovies(movies) {
         :`<div class="card-poster-placeholder">🎬</div>`}
       ${newRibbon}
       ${theaterBadge}
+      ${mmCardMark(m)}
       </div>
       <div class="card-body">
         <div class="card-info">
@@ -2939,6 +2965,9 @@ function filterMovies(whileTyping, keepAskMode) {
       .filter(x => x.score >= 25)   // drop weak description-only matches
       .sort((a, b) => (b.score - a.score) || (Number(b.m.GauthamScore) || 0) - (Number(a.m.GauthamScore) || 0))
       .map(x => x.m);
+  } else if (currentFilter === "my-list" || currentFilter === "watched") {
+    // App-only lists: include Coming Soon films too (people save those).
+    filtered = mmFilter_(filtered, currentFilter);
   } else {
     if (currentFilter === "coming-soon") {
       // Unreleased films only — the one place they're allowed to show up.
@@ -3066,7 +3095,7 @@ function applySorting() {
 // while on New on Streaming shows the highest-rated NEW-ON-STREAMING
 // movies, not a reset to the whole catalog.
 function clearOtherToggleButtons(exceptId) {
-  ["newStreamBtn", "nowInTheatersBtn", "comingSoonBtn", "newReleasesBtn"].forEach(id => {
+  ["newStreamBtn", "nowInTheatersBtn", "comingSoonBtn", "newReleasesBtn", "myListBtn", "watchedBtn"].forEach(id => {
     if (id === exceptId) return;
     const btn = document.getElementById(id);
     if (btn) btn.classList.remove("active");
@@ -3790,6 +3819,208 @@ function askShowFullGrid_() {
 function isNativeApp() {
   return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 }
+// =============================================
+// APP-ONLY FEATURES (iPhone/iPad/Android app, never the website):
+//  • My List + Watched — saved on the phone (Capacitor Preferences, i.e.
+//    native app storage), so it also works in the offline copy.
+//  • "Notify me when it's streaming" — checked every time the app loads
+//    fresh data; fires a phone notification when a followed movie lands
+//    on a streaming service.
+//  • Offline — the latest movie list is saved to the phone (Filesystem);
+//    when the site can't be reached the app opens its bundled copy
+//    (app/www/offline.html) which reads it back.
+// `var`, not `let`: the grid can render (from cache) before this block's
+// top-level lines have run, and a `let` would throw there.
+// =============================================
+var MM_LISTS_KEY = "mm_user_lists_v1";
+var MM_MOVIES_FILE = "movies-cache.json";
+var mmLists = { saved: {}, watched: {}, alerts: {} };
+
+function mmEnabled() { return isNativeApp(); }
+function mmKey(m) { return String(m.Title || "") + "|" + String(m.Year || ""); }
+function mmPlugin(name) { return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins[name]; }
+function mmIsOfflineCopy() { return location.protocol === "capacitor:" || (isNativeApp() && location.hostname === "localhost"); }
+
+async function mmLoadLists() {
+  let raw = null;
+  try { const P = mmPlugin("Preferences"); if (P) raw = (await P.get({ key: MM_LISTS_KEY })).value; } catch (e) { /* older app build without the plugin */ }
+  if (!raw) { try { raw = localStorage.getItem(MM_LISTS_KEY); } catch (e) {} }
+  try {
+    const d = raw ? JSON.parse(raw) : {};
+    mmLists = { saved: d.saved || {}, watched: d.watched || {}, alerts: d.alerts || {} };
+  } catch (e) { /* corrupt — start empty */ }
+  mmUpdateButtons_();
+}
+function mmSaveLists() {
+  const raw = JSON.stringify(mmLists);
+  try { localStorage.setItem(MM_LISTS_KEY, raw); } catch (e) {}
+  try { const P = mmPlugin("Preferences"); if (P) P.set({ key: MM_LISTS_KEY, value: raw }).catch(() => {}); } catch (e) {}
+}
+function mmBuzz() { try { const H = mmPlugin("Haptics"); if (H) H.impact({ style: "light" }).catch(() => {}); } catch (e) {} }
+
+function mmIsStreamingNow(m) {
+  if (isComingSoon(m)) return false;
+  return !!getPlatformLabel(m);
+}
+
+// --- Buttons in the review popup ---
+function mmActionsHtml(m) {
+  if (!mmEnabled()) return "";
+  const k = mmKey(m), saved = !!mmLists.saved[k], watched = !!mmLists.watched[k], alert = !!mmLists.alerts[k];
+  const t = jsAttrEscape(m.Title), y = jsAttrEscape(String(m.Year || ""));
+  return `<div class="mm-actions" id="mmActions">
+    <button class="mm-btn ${saved ? "on" : ""}" onclick="mmToggle('saved','${t}','${y}')">${saved ? "♥ In My List" : "♡ Add to My List"}</button>
+    <button class="mm-btn ${watched ? "on" : ""}" onclick="mmToggle('watched','${t}','${y}')">${watched ? "✓ Watched" : "◯ Mark Watched"}</button>
+    ${mmIsStreamingNow(m) ? "" : `<button class="mm-btn mm-btn-alert ${alert ? "on" : ""}" onclick="mmToggleAlert('${t}','${y}')">${alert ? "🔔 Alert on: notify when streaming" : "🔕 Notify me when it's streaming"}</button>`}
+  </div>`;
+}
+function mmFindMovie_(title, year) {
+  return allMovies.find(m => m.Title === title && String(m.Year || "") === String(year)) || allMovies.find(m => m.Title === title);
+}
+function mmRefreshUi_(m) {
+  const box = document.getElementById("mmActions");
+  if (box && m) box.outerHTML = mmActionsHtml(m);
+  mmUpdateButtons_();
+  if (currentFilter === "my-list" || currentFilter === "watched") filterMovies(false, true);
+  else document.querySelectorAll(`.mm-mark[data-k="${CSS.escape(mmKey(m))}"]`).forEach(el => el.outerHTML = mmCardMark(m));
+}
+function mmToggle(list, title, year) {
+  const m = mmFindMovie_(title, year); if (!m) return;
+  const k = mmKey(m);
+  if (mmLists[list][k]) delete mmLists[list][k];
+  else {
+    mmLists[list][k] = { t: m.Title, y: String(m.Year || ""), at: Date.now() };
+    if (list === "watched") delete mmLists.saved[k]; // seen it — off the to-watch list
+  }
+  mmSaveLists(); mmBuzz(); mmRefreshUi_(m);
+  if (list === "saved" && mmLists.saved[k]) showSimpleToast(`Added "${m.Title}" to My List.`);
+  if (list === "watched" && mmLists.watched[k]) showSimpleToast(`Marked "${m.Title}" as watched.`);
+}
+async function mmToggleAlert(title, year) {
+  const m = mmFindMovie_(title, year); if (!m) return;
+  const k = mmKey(m);
+  if (mmLists.alerts[k]) {
+    delete mmLists.alerts[k];
+    showSimpleToast("Streaming alert turned off.");
+  } else {
+    const LN = mmPlugin("LocalNotifications");
+    try {
+      if (LN) {
+        const perm = await LN.requestPermissions();
+        if (perm.display !== "granted") { showSimpleToast("Alerts need notification permission — turn it on in Settings."); return; }
+      }
+    } catch (e) {}
+    mmLists.alerts[k] = { t: m.Title, y: String(m.Year || ""), at: Date.now() };
+    showSimpleToast(`We'll notify you when "${m.Title}" starts streaming.`);
+  }
+  mmSaveLists(); mmBuzz(); mmRefreshUi_(m);
+}
+
+// Runs whenever fresh (live) data arrives: any followed movie that's now
+// on a streaming service gets a phone notification, then stops being followed.
+async function mmCheckStreamingAlerts() {
+  if (!mmEnabled() || mmIsOfflineCopy()) return;
+  const keys = Object.keys(mmLists.alerts || {});
+  if (!keys.length) return;
+  const LN = mmPlugin("LocalNotifications");
+  const now = [];
+  keys.forEach(k => {
+    const a = mmLists.alerts[k];
+    const m = mmFindMovie_(a.t, a.y);
+    if (m && mmIsStreamingNow(m)) now.push({ k, m });
+  });
+  if (!now.length) return;
+  for (const { k, m } of now) {
+    const where = getPlatformLabel(m);
+    try {
+      if (LN) await LN.schedule({ notifications: [{
+        id: Math.abs(Array.from("stream:" + k).reduce((h, c) => ((h << 5) - h + c.charCodeAt(0)) | 0, 0)) % 2147483647,
+        title: "📺 Now streaming",
+        body: `${m.Title} is now on ${where}`,
+        schedule: { at: new Date(Date.now() + 1500) }
+      }] });
+    } catch (e) { /* notifications off — the toast below still tells them */ }
+    delete mmLists.alerts[k];
+  }
+  mmSaveLists();
+  showSimpleToast(now.length === 1 ? `📺 "${now[0].m.Title}" is now streaming on ${getPlatformLabel(now[0].m)}!` : `📺 ${now.length} movies you follow are now streaming!`, 6000);
+}
+
+// --- My List / Watched filter buttons (added to the filter bar in the app only) ---
+function mmInjectButtons_() {
+  if (!mmEnabled() || document.getElementById("myListBtn")) return;
+  const anchor = document.getElementById("nowInTheatersBtn");
+  if (!anchor) return;
+  anchor.insertAdjacentHTML("afterend",
+    `<button id="myListBtn" class="ctrl-btn mm-filter-btn" onclick="mmShowList(this,'my-list')">♥ My List<span id="myListCount"></span></button>` +
+    `<button id="watchedBtn" class="ctrl-btn mm-filter-btn" onclick="mmShowList(this,'watched')">✓ Watched<span id="watchedCount"></span></button>`);
+  mmUpdateButtons_();
+}
+function mmCount_(list) {
+  return Object.keys(mmLists[list] || {}).filter(k => list !== "saved" || !mmLists.watched[k]).length;
+}
+function mmUpdateButtons_() {
+  const a = document.getElementById("myListCount"), b = document.getElementById("watchedCount");
+  const n1 = mmCount_("saved"), n2 = mmCount_("watched");
+  if (a) a.innerHTML = n1 ? `<span class="new-stream-count">${n1}</span>` : "";
+  if (b) b.innerHTML = n2 ? `<span class="new-stream-count">${n2}</span>` : "";
+}
+function mmShowList(btn, which) {
+  const wasOn = btn.classList.contains("active");
+  clearSearchText_(); clearAsk(); clearTierFilter();
+  clearOtherToggleButtons(null);
+  document.getElementById("highRatedBtn")?.classList.remove("active");
+  if (wasOn) { currentFilter = "all"; filterMovies(); return; }
+  btn.classList.add("active");
+  resetYearAndLanguage();
+  currentFilter = which;
+  filterMovies();
+}
+function mmFilter_(movies, which) {
+  if (which === "watched") return movies.filter(m => mmLists.watched[mmKey(m)]);
+  return movies.filter(m => mmLists.saved[mmKey(m)] && !mmLists.watched[mmKey(m)]);
+}
+function mmEmptyHtml_(which) {
+  return which === "watched"
+    ? `<div class="empty" style="grid-column:1/-1"><div class="empty-icon">✓</div><div class="empty-title">Nothing marked watched yet</div><p>Open any movie and tap <b>◯ Mark Watched</b> to keep track of what you've seen.</p></div>`
+    : `<div class="empty" style="grid-column:1/-1"><div class="empty-icon">♡</div><div class="empty-title">Your list is empty</div><p>Open any movie and tap <b>♡ Add to My List</b> to save it for later.</p></div>`;
+}
+function mmCardMark(m) {
+  if (!mmEnabled() || !mmLists) return "";
+  const k = mmKey(m);
+  const icon = mmLists.watched[k] ? "✓" : mmLists.saved[k] ? "♥" : "";
+  return `<span class="mm-mark${icon ? "" : " mm-mark-empty"}" data-k="${escapeAskHtml_(k)}">${icon}</span>`;
+}
+
+// --- Offline support ---
+async function mmReadMoviesCache_() {
+  const FS = mmPlugin("Filesystem"); if (!FS) return null;
+  try {
+    const r = await FS.readFile({ path: MM_MOVIES_FILE, directory: "DATA", encoding: "utf8" });
+    const d = JSON.parse(r.data);
+    return Array.isArray(d) && d.length ? d : null;
+  } catch (e) { return null; }
+}
+function mmWriteMoviesCache_(raw) {
+  if (!mmEnabled() || mmIsOfflineCopy()) return;
+  const FS = mmPlugin("Filesystem"); if (!FS) return;
+  try { FS.writeFile({ path: MM_MOVIES_FILE, data: raw, directory: "DATA", encoding: "utf8" }).catch(() => {}); } catch (e) {}
+}
+function mmShowOfflineBanner_() {
+  if (!mmIsOfflineCopy() || document.getElementById("mmOffline")) return;
+  document.body.insertAdjacentHTML("afterbegin",
+    `<div id="mmOffline" class="mm-offline">📴 You're offline — showing saved ratings. <button onclick="location.href='https://masalameterratings.com/'">Reconnect</button></div>`);
+  window.addEventListener("online", () => { location.href = "https://masalameterratings.com/"; });
+}
+
+function mmInit() {
+  if (!mmEnabled()) return;
+  mmInjectButtons_();
+  mmShowOfflineBanner_();
+  mmLoadLists().then(() => { if (typeof allMovies !== "undefined" && allMovies.length) filterMovies(false, true); });
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mmInit); else setTimeout(mmInit, 0);
+
 
 // =============================================
 // "ADD TO HOME SCREEN" PROMPT
@@ -3963,6 +4194,7 @@ function openMovie(index) {
         ${m.GauthamScore?`<div class="gmdb-badge" onclick="openAbout()" style="cursor:pointer;" title="Tap to see what this score means"><span class="gmdb-badge-label">MASALA METER</span>${m.GauthamScore}</div>`:""}
         ${(m.ConsensusTier||m.GauthamScore)?`<span class="modal-badge ${getTierClass(m.ConsensusTier, m.GauthamScore)}" onclick="openAbout()" style="cursor:pointer;" title="Tap to see what this tier means">${getTierEmoji(m.ConsensusTier, m.GauthamScore)} ${getTierLabel(m.ConsensusTier, m.GauthamScore)}</span>`:""}
       </div>
+      ${mmActionsHtml(m)}
       ${isNowInTheaters(m)?`<p style="font-size:14px;color:#ff9e9e;margin-bottom:1rem;"><b style="color:#ff6b6b;">🎬 Now in Theaters</b></p>`:""}
       ${upcoming?`<p style="font-size:14px;color:#FFD27A;margin-bottom:1rem;"><b style="color:#FFB020;">🗓️ Coming Soon</b> — expected ${formattedReleaseDate}</p>`:""}
       ${buildStreamingButtons(m)}
