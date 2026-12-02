@@ -5155,18 +5155,21 @@ function gmCharadesEnd() {
 
 // ---- 📈 Higher or Lower ----
 function gmHlStart() {
-  const pool = gmShuffle(gmPool());
-  GM.h = { pool, i: 1, streak: 0, left: pool[0] };
-  GM.h.right = gmHlNextRight();
+  GM.h = { pool: gmPool(), streak: 0, seen: {} };
+  gmHlNewPair();
   gmHlRender();
 }
-function gmHlNextRight() {
+// Every round is a fresh random pair (not a relay where the last movie
+// carries over), with different scores so there's always a right answer.
+function gmHlNewPair() {
   const h = GM.h;
-  for (let k = 0; k < h.pool.length; k++) {
-    const m = h.pool[(h.i + k) % h.pool.length];
-    if (m.Title !== h.left.Title && gmScore(m) !== gmScore(h.left)) { h.i = (h.i + k + 1) % h.pool.length; return m; }
-  }
-  return h.pool[(h.i++) % h.pool.length];
+  let fresh = h.pool.filter(m => !h.seen[m.Title]);
+  if (fresh.length < 2) { h.seen = {}; fresh = h.pool; }
+  const left = gmPick(fresh);
+  const rights = fresh.filter(m => m.Title !== left.Title && gmScore(m) !== gmScore(left));
+  const right = rights.length ? gmPick(rights) : gmPick(fresh.filter(m => m.Title !== left.Title));
+  h.left = left; h.right = right;
+  h.seen[left.Title] = h.seen[right.Title] = true;
 }
 function gmBest() { try { return Number(localStorage.getItem("gm_hl_best_v1") || 0); } catch (e) { return 0; } }
 function gmPoster(m, scoreHtml) {
@@ -5190,7 +5193,7 @@ function gmHlGuess(dir) {
   if (right) {
     h.streak++; gmBuzz();
     try { if (h.streak > gmBest()) localStorage.setItem("gm_hl_best_v1", String(h.streak)); } catch (e) {}
-    setTimeout(() => { h.left = h.right; h.right = gmHlNextRight(); gmHlRender(); }, 1100);
+    setTimeout(() => { gmHlNewPair(); gmHlRender(); }, 1100);
   } else {
     gmBuzz("heavy");
     setTimeout(() => {
