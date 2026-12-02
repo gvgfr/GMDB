@@ -104,7 +104,8 @@ header{position:sticky;top:0;z-index:100;background:rgba(10,10,10,0.95);backdrop
 .gm-card-t{font-family:'Playfair Display',serif;font-size:34px;font-weight:900;color:#fff;line-height:1.15;}
 .gm-card-h{color:#d6d2c9;font-size:15px;margin-top:10px;line-height:1.5;}
 .gm-card-tip{color:#8a8780;font-size:12px;margin-top:10px;}
-.gm-card.hidden .gm-card-t,.gm-card.hidden .gm-card-h{filter:blur(14px);}
+.gm-card.hidden .gm-card-t,.gm-card.hidden .gm-card-h,.gm-card.hidden .gm-thumb{filter:blur(14px);}
+.gm-thumb{display:block;width:110px;height:165px;object-fit:cover;border-radius:10px;margin:0 auto 14px;box-shadow:0 6px 18px rgba(0,0,0,0.6);}
 .gm-row{display:flex;gap:10px;}
 .gm-ok,.gm-skip{flex:1;font-family:inherit;font-size:17px;font-weight:800;padding:14px;border-radius:14px;border:none;cursor:pointer;touch-action:manipulation;}
 .gm-ok{background:#1DB954;color:#04231d;}.gm-skip{background:#333;color:#fff;}
@@ -5023,9 +5024,9 @@ function gmHub() {
   GM.view = "hub";
   gmRender(`
     <p class="gm-sub">Play with the ${(allMovies || []).filter(m => gmScore(m) > 0).length}+ films we've reviewed.</p>
-    <button class="gm-game gm-g1" onclick="gmSetup('charades')"><b>🎭 Dumb Charades</b><span>Pass the phone. Act out the movie on screen — your team guesses before time runs out.</span><i>Party · 2 teams</i></button>
-    <button class="gm-game gm-g2" onclick="gmSetup('hl')"><b>📈 Higher or Lower</b><span>Which film scored higher on the Masala Meter? Keep your streak going.</span><i>Solo · quick</i></button>
-    <button class="gm-game gm-g3" onclick="gmSetup('quiz')"><b>🏆 Masala Quiz Board</b><span>Pick a category and points — directors, stars, songs, years. Play solo or as two teams.</span><i>Solo or 2 teams</i></button>`);
+    <button class="gm-game gm-g1" onclick="gmSetup('charades')"><b>🎭 Dumb Charades</b><span>Pass the phone. Act out the movie on screen — your team guesses before time runs out.</span><i>Party · 2 teams · Choose language</i></button>
+    <button class="gm-game gm-g2" onclick="gmSetup('hl')"><b>📈 Higher or Lower</b><span>Which film scored higher on the Masala Meter? Keep your streak going.</span><i>Solo · quick · Choose language</i></button>
+    <button class="gm-game gm-g3" onclick="gmSetup('quiz')"><b>🏆 Masala Quiz Board</b><span>Pick a category and points — directors, stars, songs, years. Play solo or as two teams.</span><i>Solo or 2 teams · Choose language</i></button>`);
 }
 
 // ---- Setup screen (shared) ----
@@ -5102,6 +5103,7 @@ function gmCharadesTurn() {
   gmRender(`${gmScoreBar()}
     <div class="gm-timer" id="gmTimer">${gmFmt(c.left)}</div>
     <div class="gm-card" id="gmCard" onclick="gmCharadesToggle()">
+      ${gmThumb(m)}
       <div class="gm-card-t">${gmEsc(m.Title)}</div>
       <div class="gm-card-h">${gmEsc(hint)}<br>${gmEsc(gmLead(m, 2).join(", "))}</div>
       <div class="gm-card-tip">Tap to hide</div>
@@ -5115,6 +5117,9 @@ function gmCharadesTurn() {
     if (c.left <= 0) { clearInterval(GM.timer); gmBuzz("heavy"); gmCharadesAfter(false); }
   }, 1000);
 }
+function gmThumb(m) {
+  return m.PosterURL ? `<img class="gm-thumb" src="${gmEsc(m.PosterURL)}" alt="" onerror="this.remove()">` : "";
+}
 function gmFmt(s) { return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
 function gmCharadesToggle() {
   const card = document.getElementById("gmCard"); if (!card) return;
@@ -5125,6 +5130,8 @@ function gmCharadesSkip() {
   const c = GM.c, m = gmCharadesNext(); c.movie = m;
   const words = String(m.Title).trim().split(/\s+/).length;
   const card = document.getElementById("gmCard");
+  const oldThumb = card.querySelector(".gm-thumb"); if (oldThumb) oldThumb.remove();
+  card.insertAdjacentHTML("afterbegin", gmThumb(m));
   card.querySelector(".gm-card-t").textContent = m.Title;
   card.querySelector(".gm-card-h").innerHTML = gmEsc([m.Language, m.Year, `${words} word${words > 1 ? "s" : ""}`].filter(Boolean).join(" · ")) + "<br>" + gmEsc(gmLead(m, 2).join(", "));
   gmBuzz();
