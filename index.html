@@ -521,9 +521,8 @@ footer span{color:var(--red);}
 .remind-opt{font-family:'Inter',sans-serif;font-size:16px;font-weight:700;text-align:left;padding:13px 16px;border-radius:12px;border:1px solid rgba(255,176,32,0.45);background:rgba(255,176,32,0.12);color:#FFD27A;cursor:pointer;touch-action:manipulation;}
 .remind-pick{margin-top:4px;}
 .remind-pick label{display:block;font-size:14px;color:#c4c0b7;margin-bottom:6px;}
-.remind-pick-row{display:flex;gap:8px;}
-.remind-pick-row input{flex:1;min-width:0;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:#2a2030;color:#fff;color-scheme:dark;}
-.remind-set{font-size:16px;font-weight:800;padding:10px 18px;border-radius:10px;border:none;background:#FFB020;color:#2a1a00;cursor:pointer;}
+.remind-pick input{width:100%;box-sizing:border-box;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:#2a2030;color:#fff;color-scheme:dark;}
+.remind-set{font-size:17px;font-weight:800;padding:13px 18px;margin-top:6px;border-radius:10px;border:none;background:#FFB020;color:#2a1a00;cursor:pointer;}
 .remind-cancel{font-size:16px;font-weight:700;padding:12px;border-radius:12px;border:none;background:var(--bg3);color:#f0ede6;margin-top:4px;cursor:pointer;}
 /* App-only: My List / Watched / streaming alerts */
 .mm-actions{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 1.1rem;}
@@ -4157,35 +4156,27 @@ function showSimpleToast(message, ms) {
 // 8pm didn't suit everyone.
 function remindMeLater(title) {
   closeRemindSheet_();
+  // Just a date & time picker — when people want reminding is personal.
+  // Starts at tomorrow 7pm as a sensible default they can change.
   const now = new Date();
-  const at = (daysAhead, h, m) => { const d = new Date(); d.setDate(d.getDate() + daysAhead); d.setHours(h, m || 0, 0, 0); return d; };
-  const options = [];
-  const in2h = new Date(now.getTime() + 2 * 3600 * 1000); in2h.setMinutes(Math.ceil(in2h.getMinutes() / 15) * 15, 0, 0);
-  options.push({ label: "In 2 hours", when: in2h });
-  if (now.getHours() < 19) options.push({ label: "Tonight, 8:00 PM", when: at(0, 20) });
-  options.push({ label: "Tomorrow evening, 7:00 PM", when: at(1, 19) });
-  const toSat = (6 - now.getDay() + 7) % 7 || 7; // next Saturday (a week out if today is Saturday)
-  options.push({ label: "This weekend (Sat, 6:00 PM)", when: at(toSat, 18) });
-  window._remindOptions = options;
   const pad = n => String(n).padStart(2, "0");
-  const minVal = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  const fmt = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const start = new Date(); start.setDate(start.getDate() + 1); start.setHours(19, 0, 0, 0);
   const t = jsAttrEscape(title);
   document.body.insertAdjacentHTML("beforeend", `
     <div class="remind-backdrop" id="remindBackdrop" onclick="closeRemindSheet_()"></div>
     <div class="remind-sheet" id="remindSheet" role="dialog" aria-label="Remind me">
       <div class="remind-title">⏰ Remind me to watch</div>
       <div class="remind-movie">${escapeAskHtml_(title)}</div>
-      ${options.map((o, i) => `<button class="remind-opt" onclick="remindAt_('${t}', window._remindOptions[${i}].when)">${o.label}</button>`).join("")}
       <div class="remind-pick">
-        <label for="remindCustom">Or pick a date &amp; time</label>
-        <div class="remind-pick-row">
-          <input type="datetime-local" id="remindCustom" min="${minVal}" value="${minVal}">
-          <button class="remind-set" onclick="remindAtCustom_('${t}')">Set</button>
-        </div>
+        <label for="remindCustom">Pick a date &amp; time</label>
+        <input type="datetime-local" id="remindCustom" min="${fmt(now)}" value="${fmt(start)}">
       </div>
+      <button class="remind-set" onclick="remindAtCustom_('${t}')">Set Reminder</button>
       <button class="remind-cancel" onclick="closeRemindSheet_()">Cancel</button>
     </div>`);
 }
+
 function closeRemindSheet_() {
   document.getElementById("remindSheet")?.remove();
   document.getElementById("remindBackdrop")?.remove();
