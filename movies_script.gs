@@ -2219,7 +2219,7 @@ function checkStreamingOnlyRecentReleases(e) {
       ? " not reached in this run's 3-minute limit — run it again to continue with those.\n\n"
       : " still due — the automatic run continues with those, no need to run this again.\n\n");
   }
-  if (sweep.ran) summary += "OTT release listings: " + sweep.matched + " movie(s) from your sheet listed" +
+  if (sweep.ran) summary += "OTT release listings: " + sweep.found + " film(s) found online; " + sweep.matched + " of them in your sheet without streaming yet" +
     (sweep.matched ? " (" + Object.keys(sweep.dueRows).length + " out now, checked first; " + sweep.upcoming + " upcoming date(s) saved)" : "") + ".\n";
   summary += found > 0 ? "Newly found streaming:\n" + foundTitles.join("\n") : "No new streaming found this run.";
   if (failedTitles.length) summary += "\n\nCheck failed (left unchanged) for:\n" + failedTitles.join("\n");
@@ -4810,38 +4810,59 @@ function clearOttExpected_(sheet, row) {
   } catch (e) { /* non-fatal */ }
 }
 
+// One focused request per language, sent together (fetchAll): asking for
+// "every Indian OTT release" in a single request came back empty.
+const OTT_SWEEP_LANGS = ["Tamil", "Telugu", "Malayalam", "Hindi", "Kannada"];
 function fetchOttListings_() {
   const tz = Session.getScriptTimeZone();
   const today = new Date();
   const from = new Date(today.getTime() - 4 * 864e5), to = new Date(today.getTime() + 35 * 864e5);
   const f = d => Utilities.formatDate(d, tz, "yyyy-MM-dd");
-  const prompt = `Using Google Search, read the current Indian OTT release listings — FilmiBeat, OTTplay, 91mobiles, TrackTollywood and Cinebuds "OTT releases this week" and "this month" pages, plus the platforms' own announcements.
+  const reqs = OTT_SWEEP_LANGS.map(lang => {
+    const prompt = `Using Google Search, find ${lang} FILMS releasing on OTT / streaming between ${f(from)} and ${f(to)}. TODAY is ${Utilities.formatDate(today, tz, "MMMM d, yyyy")}.
 
-TODAY is ${Utilities.formatDate(today, tz, "MMMM d, yyyy")}.
-List Indian-language FILMS (not web series, TV shows, new seasons or documentaries) whose streaming premiere date is between ${f(from)} and ${f(to)}. For each give the title as listed, its language, the streaming platform, and the premiere date. If sources disagree, use the most recent report, and if a date was postponed use the new date. Skip anything without a specific date.
+Search these listings first: "${lang} OTT releases this week", "new ${lang} OTT release ${Utilities.formatDate(today, tz, "MMMM yyyy")}", "${lang} movies OTT release date" on FilmiBeat, OTTplay, 91mobiles, TrackTollywood and Cinebuds, plus the platforms' own announcements.
+
+Include only films (no web series, TV shows, new seasons or documentaries) with a specific premiere date. If sources disagree, use the most recent report; if a date was postponed, use the new date. List every film you find — it's fine to return many.
 
 Reply with JSON only, no other text:
-{"releases":[{"title":"","language":"","platform":"","date":"YYYY-MM-DD"}]}`;
-  const res = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + GEMINI_API_KEY, {
-    method: "post", contentType: "application/json", muteHttpExceptions: true,
-    payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.1, maxOutputTokens: 6000 } })
+{"releases":[{"title":"","platform":"","date":"YYYY-MM-DD"}]}`;
+    return {
+      url: "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + GEMINI_API_KEY,
+      method: "post", contentType: "application/json", muteHttpExceptions: true,
+      payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.1, maxOutputTokens: 8000 } })
+    };
   });
-  if (res.getResponseCode() !== 200) { Logger.log("fetchOttListings_ HTTP " + res.getResponseCode() + ": " + res.getContentText().slice(0, 200)); return null; }
-  const cand = (JSON.parse(res.getContentText()).candidates || [])[0] || {};
-  const text = ((cand.content || {}).parts || []).map(x => x.text || "").join("");
-  const parsed = parseGeminiJsonObject_(text);
-  return Array.isArray(parsed && parsed.releases) ? parsed.releases : null;
+  const all = [];
+  let answered = 0;
+  UrlFetchApp.fetchAll(reqs).forEach((res, k) => {
+    const lang = OTT_SWEEP_LANGS[k];
+    if (res.getResponseCode() !== 200) { Logger.log("fetchOttListings_ " + lang + " HTTP " + res.getResponseCode() + ": " + res.getContentText().slice(0, 200)); return; }
+    try {
+      const cand = (JSON.parse(res.getContentText()).candidates || [])[0] || {};
+      const text = ((cand.content || {}).parts || []).map(x => x.text || "").join("");
+      const parsed = parseGeminiJsonObject_(text);
+      const list = Array.isArray(parsed && parsed.releases) ? parsed.releases : [];
+      answered++;
+      Logger.log("OTT listings (" + lang + "): " + list.length + " — " + list.map(r => r.title + " [" + r.platform + " " + r.date + "]").join("; "));
+      list.forEach(r => all.push(Object.assign({ language: lang }, r)));
+    } catch (e) {
+      Logger.log("fetchOttListings_ " + lang + ": unreadable reply (" + e + ")");
+    }
+  });
+  return answered ? all : null;
 }
 
 function runOttSweepIfDue_(sheet, titles, years, languages, streamingVals, force) {
   const props = PropertiesService.getScriptProperties();
   const last = Number(props.getProperty("OTT_SWEEP_LAST") || 0);
-  const out = { dueRows: {}, matched: 0, upcoming: 0, ran: false };
+  const out = { dueRows: {}, matched: 0, upcoming: 0, ran: false, found: 0 };
   if (!force && Date.now() - last < 20 * 60 * 60 * 1000) return out; // once a day for the automatic runs
   const releases = fetchOttListings_();
   props.setProperty("OTT_SWEEP_LAST", String(Date.now()));
   if (!releases) return out;
   out.ran = true;
+  out.found = releases.length;
 
   // Index the sheet's movies that have no streaming yet.
   const byNorm = {};
