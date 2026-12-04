@@ -1857,6 +1857,7 @@ function onOpen() {
     .addItem("Fill next blank movie (one)", "refreshOneBlankMovie")
     .addItem("Re-score selected movie (click a row first)", "rescoreOneMovie")
     .addItem("Check streaming only for selected movie (cheap, click a row first)", "checkStreamingOnlyForSelectedRow")
+    .addItem("Check streaming only for highlighted rows (up to 30 at once)", "checkStreamingForHighlightedRows")
     .addItem("Check streaming only — last 6 months, no Streaming yet (cheap batch)", "checkStreamingOnlyRecentReleases")
     .addItem("Start automatic streaming check (recent releases, every 4 hrs)", "startAutoCheckStreamingRecentReleases")
     .addItem("Stop automatic streaming check (recent releases)", "stopAutoCheckStreamingRecentReleases")
@@ -2069,6 +2070,68 @@ function checkStreamingOnlyForSelectedRow() {
     ? "\"" + title + "\" confirmed streaming on: " + confirmed + (previous && previous !== confirmed ? " (was: \"" + previous + "\")" : "")
     : "\"" + title + "\" — not confirmed streaming anywhere right now." + (previous ? " Cleared previous value: \"" + previous + "\"" : "");
   SpreadsheetApp.getActive().toast(summary, "GMDB", 8);
+}
+
+// Same check as "selected movie", for every highlighted row at once (any
+// number of separate selections — ⌘/Ctrl-click rows), asked in parallel.
+// Always asks fresh, like the single-row version.
+function checkStreamingForHighlightedRows() {
+  const MAX_ROWS = 30;
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Movies");
+  const rangeList = SpreadsheetApp.getActiveRangeList();
+  const rowSet = {};
+  (rangeList ? rangeList.getRanges() : []).forEach(r => {
+    if (r.getSheet().getName() !== "Movies") return;
+    for (let k = 0; k < r.getNumRows(); k++) { const row = r.getRow() + k; if (row >= 2) rowSet[row] = true; }
+  });
+  let rows = Object.keys(rowSet).map(Number).sort((a, b) => a - b);
+  if (!rows.length) { SpreadsheetApp.getUi().alert("Highlight the movies' rows on the Movies tab first (drag across them, or ⌘/Ctrl-click), then run this again."); return; }
+  const skipped = rows.length > MAX_ROWS ? rows.length - MAX_ROWS : 0;
+  rows = rows.slice(0, MAX_ROWS);
+
+  const items = rows.map(row => ({
+    row: row,
+    title: String(sheet.getRange(row, 1).getDisplayValue()).trim(),
+    year: String(sheet.getRange(row, 2).getValue() || ""),
+    lang: String(sheet.getRange(row, 30).getValue() || ""),
+    previous: String(sheet.getRange(row, 15).getValue() || "")
+  })).filter(x => x.title);
+  SpreadsheetApp.getActive().toast("Checking streaming for " + items.length + " movie(s)…", "GMDB", 10);
+
+  const ask = list => {
+    try {
+      return UrlFetchApp.fetchAll(list.map(x => geminiStreamingRequest_(x.title, x.year, x.lang)))
+        .map((r, k) => parseGeminiStreamingResponse_(r.getResponseCode(), r.getContentText(), list[k].title));
+    } catch (err) { Logger.log("checkStreamingForHighlightedRows: " + err); return list.map(() => null); }
+  };
+  const results = [];
+  for (let start = 0; start < items.length; start += 10) results.push(...ask(items.slice(start, start + 10)));
+  const retry = results.map((r, k) => r === null ? k : -1).filter(k => k >= 0);
+  if (retry.length) { Utilities.sleep(2000); ask(retry.map(k => items[k])).forEach((r, j) => { results[retry[j]] = r; }); }
+
+  const lines = [];
+  items.forEach((x, k) => {
+    const confirmed = results[k], row = x.row;
+    if (confirmed === null) { lines.push("⚠️ " + x.title + " — check failed, nothing changed"); return; }
+    markStreamChecked_(streamCheckKey_("SCRECENT_", x.title, x.year));
+    if (confirmed) {
+      sheet.getRange(row, 15).setValue(confirmed);
+      sheet.getRange(row, 16).setValue("Available on " + confirmed + " (US)");
+      const sinceCell = sheet.getRange(row, 32);
+      const relTime = new Date(sheet.getRange(row, 31).getValue() || "").getTime();
+      const isRecent = !isNaN(relTime) && relTime <= Date.now() && relTime >= Date.now() - 5 * 30 * 24 * 60 * 60 * 1000;
+      if (!String(sinceCell.getValue() || "").trim() && isRecent) sinceCell.setValue(new Date());
+      clearOttExpected_(sheet, row);
+      lines.push("✅ " + x.title + " — " + confirmed + (x.previous && x.previous !== confirmed ? " (was: " + x.previous + ")" : ""));
+    } else {
+      // Same as the single-row check: a genuine "not streaming" clears a stale value.
+      sheet.getRange(row, 15).setValue("");
+      sheet.getRange(row, 16).setValue("");
+      lines.push("— " + x.title + " — not streaming in the US yet" + (x.previous ? " (cleared: " + x.previous + ")" : ""));
+    }
+  });
+  showRunSummary_("Checked " + items.length + " movie(s):\n\n" + lines.join("\n") +
+    (skipped ? "\n\n" + skipped + " more row(s) were highlighted — only the first " + MAX_ROWS + " are checked per run." : ""));
 }
 
 // Bulk version of checkStreamingOnlyForSelectedRow(): sweeps every movie
