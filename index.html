@@ -401,6 +401,7 @@ body.ask-mode .grid-header,body.ask-mode #moviesGrid{display:none !important;}
 .card-poster-wrap{position:relative;overflow:hidden;}
 .card-new-ribbon{position:absolute;top:18px;left:-46px;width:180px;text-align:center;background:#1DD3B0;color:#04241d;font-size:11px;font-weight:800;letter-spacing:0.2px;padding:5px 0;transform:rotate(-45deg);box-shadow:0 2px 6px rgba(0,0,0,0.35);z-index:2;pointer-events:none;white-space:nowrap;}
 .card-coming-ribbon{background:#FFB020;color:#3d2a06;}
+.card-ott-badge{position:absolute;top:8px;left:8px;z-index:2;background:rgba(10,10,10,0.88);color:#9be8d6;border:1.5px solid #1DD3B0;font-size:12px;font-weight:800;padding:4px 9px;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,0.5);}
 .card-theater-badge{position:absolute;bottom:8px;right:8px;background:rgba(229,32,32,0.92);color:#fff;font-size:11px;font-weight:800;padding:4px 10px;border-radius:12px;z-index:2;box-shadow:0 2px 6px rgba(0,0,0,0.35);white-space:nowrap;}
 
 #newStreamBtn{position:relative;}
@@ -944,7 +945,8 @@ footer span{color:var(--red);}
   <button id="allMoviesBtn" class="ctrl-btn" onclick="showAllMoviesNewest()">🎞️ All Movies</button>
   <button id="newStreamBtn" class="ctrl-btn" onclick="toggleNewStreaming(this)">📺 New on Streaming<span id="newStreamCount"></span></button>
   <button id="highRatedBtn" class="ctrl-btn" onclick="sortByHighestRated(this)">⭐ Highest Rated</button>
-  <button id="comingSoonBtn" class="ctrl-btn" onclick="toggleComingSoon(this)">🗓️ Coming Soon<span id="comingSoonCount"></span></button>
+  <button id="comingSoonBtn" class="ctrl-btn" onclick="toggleComingSoon(this)">🗓️ Releasing Soon<span id="comingSoonCount"></span></button>
+  <button id="ottSoonBtn" class="ctrl-btn" onclick="toggleOttSoon(this)">📲 Coming to OTT<span id="ottSoonCount"></span></button>
   <button id="newReleasesBtn" class="ctrl-btn" onclick="toggleNewReleases(this)">🆕 New Releases<span id="newReleasesCount"></span></button>
   <button id="nowInTheatersBtn" class="ctrl-btn" onclick="toggleNowInTheaters(this)">🎬 Now in Theaters</button>
   </div>
@@ -1073,7 +1075,7 @@ footer span{color:var(--red);}
     </div>
 
     <div class="about-section">
-      <p class="about-section-label">🗓️ Coming Soon</p>
+      <p class="about-section-label">🗓️ Releasing Soon</p>
       <p style="font-size:15px;color:var(--text);line-height:1.7;">Films with a confirmed release date that hasn't arrived yet. There's no score shown here — nothing to review until the film actually releases — just the poster, basic details, and expected date. Once it releases and gets reviewed, it moves into New Releases (and Now in Theaters too, if it gets a confirmed US theatrical run).</p>
     </div>
 
@@ -1133,7 +1135,7 @@ footer span{color:var(--red);}
 
     <div class="about-section">
       <p class="about-section-label">🎚️ Filters &amp; Sort</p>
-      <p style="font-size:17px;color:var(--text);line-height:1.75;">The button row narrows what's showing — <b>New on Streaming</b>, <b>Now in Theaters</b>, <b>Coming Soon</b>, plus Genre and Language dropdowns. The Sort dropdown changes the order within whatever's currently filtered.</p>
+      <p style="font-size:17px;color:var(--text);line-height:1.75;">The button row narrows what's showing — <b>New on Streaming</b>, <b>Now in Theaters</b>, <b>Releasing Soon</b> (new films not out yet), <b>Coming to OTT</b> (out already, with a streaming date announced), plus Genre and Language dropdowns. The Sort dropdown changes the order within whatever's currently filtered.</p>
     </div>
 
     <div class="about-section">
@@ -2341,6 +2343,7 @@ function applyMoviesData(data, fromCache) {
   ));
   updateStats();
   updateComingSoonBadge();
+  updateOttSoonBadge();
   updateNewReleasesBadge();
   populateYears();
   populatePlatforms();
@@ -2889,12 +2892,14 @@ function renderMovies(movies) {
   grid.innerHTML = movies.map((m,i)=>{
     const upcoming = isComingSoon(m);
     const isNew = !upcoming && isNewOnStreaming(m);
+    const ottX = !upcoming && !isNew ? ottExpectedInfo(m) : null;
     const newRibbon = isNew
       ? `<div class="card-new-ribbon">New to Stream</div>`
-      : (upcoming ? `<div class="card-new-ribbon card-coming-ribbon">Coming Soon</div>` : "");
+      : ottX ? `<div class="card-ott-badge">📲 ${escapeAskHtml_(ottX.platform)} · ${ottX.date.toLocaleDateString("en-US", { month: "short", day: "numeric" })}</div>`
+      : (upcoming ? `<div class="card-new-ribbon card-coming-ribbon">Releasing Soon</div>` : "");
     const theaterBadge = !upcoming && isNowInTheaters(m) ? `<div class="card-theater-badge">🎬 Now in Theaters</div>` : "";
     const scoreBadge = upcoming
-      ? `<span class="card-score" style="background:rgba(255,176,32,0.22);color:#FFB020;">🗓️ Coming Soon</span>`
+      ? `<span class="card-score" style="background:rgba(255,176,32,0.22);color:#FFB020;">🗓️ Releasing Soon</span>`
       : `<span class="card-score ${getTierClass(m.ConsensusTier, m.GauthamScore)}">${m.GauthamScore||"—"} ${getTierEmoji(m.ConsensusTier, m.GauthamScore)}</span>`;
     return `
     <div class="card" onclick="openMovie(${i})" style="animation-delay:${Math.min(i,12)*0.04}s">
@@ -3132,7 +3137,11 @@ function filterMovies(whileTyping, keepAskMode) {
       // cards in "All Movies," tier filters, etc. — keep them out unless
       // their own filter is active.
       filtered = filtered.filter(m => !isComingSoon(m));
-      if (currentFilter === "new-streaming") {
+      if (currentFilter === "ott-soon") {
+        // "Coming to OTT" — released films not streaming yet whose OTT
+        // premiere has been announced (OTTExpected / OTTExpectedDate).
+        filtered = filtered.filter(isComingToOtt);
+      } else if (currentFilter === "new-streaming") {
         // "New on Streaming" = films that are actually on US streaming now AND
         // landed on streaming within the last 8 weeks (isNewOnStreaming). A film
         // shows here from when it lands on streaming until 8 weeks after that,
@@ -3184,6 +3193,8 @@ function filterMovies(whileTyping, keepAskMode) {
   }
 
   filtered = sortMovies(filtered);
+  // Coming to OTT: soonest streaming date first, whatever the Sort dropdown says.
+  if (currentFilter === "ott-soon" && !q) filtered.sort((a, b) => ottExpectedInfo(a).date - ottExpectedInfo(b).date);
   const label = document.getElementById("gridLabel");
   // Mid-typing ("nice" on the way to "nice tamil romance"), don't flash
   // "0 movies / No movies found": keep the current grid and point at Enter.
@@ -3249,7 +3260,7 @@ function applySorting() {
 // while on New on Streaming shows the highest-rated NEW-ON-STREAMING
 // movies, not a reset to the whole catalog.
 function clearOtherToggleButtons(exceptId) {
-  ["newStreamBtn", "nowInTheatersBtn", "comingSoonBtn", "newReleasesBtn", "myListBtn", "watchedBtn"].forEach(id => {
+  ["newStreamBtn", "nowInTheatersBtn", "comingSoonBtn", "ottSoonBtn", "newReleasesBtn", "myListBtn", "watchedBtn"].forEach(id => {
     if (id === exceptId) return;
     const btn = document.getElementById(id);
     if (btn) btn.classList.remove("active");
@@ -3351,6 +3362,7 @@ function onRegionChange() {
   populatePlatforms(); // US/UK can have different platform sets entirely
   filterMovies();
   updateNewStreamingBadge();
+  updateOttSoonBadge();
   renderStreamingCarousel();
 }
 
@@ -3385,6 +3397,33 @@ function updateNewStreamingBadge() {
 // Same live-count treatment as New on Streaming, minus the attention pulse
 // (that's reserved for New on Streaming so it doesn't get diluted by every
 // button doing it).
+// "Coming to OTT": out already (not a Releasing Soon film), not streaming
+// in the selected region yet, with an announced future OTT date. US only —
+// the announced dates are for US-available services.
+function isComingToOtt(m) {
+  if (isComingSoon(m) || getPlatformLabel(m) || getSelectedRegion() !== "US") return false;
+  return !!ottExpectedInfo(m);
+}
+function updateOttSoonBadge() {
+  const btn = document.getElementById("ottSoonBtn");
+  const countEl = document.getElementById("ottSoonCount");
+  if (!btn || !countEl) return;
+  const count = allMovies.filter(isComingToOtt).length;
+  countEl.innerHTML = count > 0 ? `<span class="new-stream-count">${count}</span>` : "";
+  btn.style.display = count > 0 || btn.classList.contains("active") ? "" : "none"; // hidden when nothing's announced
+}
+function toggleOttSoon(btn) {
+  const isOn = btn.classList.toggle("active");
+  clearTierFilter();
+  currentFilter = isOn ? "ott-soon" : "all";
+  if (isOn) {
+    clearOtherToggleButtons("ottSoonBtn");
+    document.getElementById("highRatedBtn")?.classList.remove("active");
+    resetYearAndLanguage();
+  }
+  filterMovies();
+}
+
 function updateComingSoonBadge() {
   const countEl = document.getElementById("comingSoonCount");
   if (!countEl) return;
@@ -4472,7 +4511,7 @@ function openMovie(index) {
       </div>
       ${mmActionsHtml(m)}
       ${isNowInTheaters(m)?`<p style="font-size:14px;color:#ff9e9e;margin-bottom:1rem;"><b style="color:#ff6b6b;">🎬 Now in Theaters</b></p>`:""}
-      ${upcoming?`<p style="font-size:14px;color:#FFD27A;margin-bottom:1rem;"><b style="color:#FFB020;">🗓️ Coming Soon</b> — expected ${formattedReleaseDate}</p>`:""}
+      ${upcoming?`<p style="font-size:14px;color:#FFD27A;margin-bottom:1rem;"><b style="color:#FFB020;">🗓️ Releasing Soon</b> — expected ${formattedReleaseDate}</p>`:""}
       ${buildStreamingButtons(m)}
       ${m.Takeaway?`<div class="takeaway">${m.Takeaway}</div>`:""}
       ${buildMetaGrid(m)}
