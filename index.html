@@ -1423,14 +1423,11 @@ function buildStreamingButtons(m) {
     ? `<div class="ott-wrap">${found.join("")}</div><div class="ott-note">${ott} · ${jwNote}</div>`
     : `<div class="modal-section-value">${ott} · ${jwNote}</div>`;
 
-  // "New on Streaming" badge — shown when the film is on streaming AND was
-  // released within the last 5 months (matches the New on Streaming filter).
+  // "New on Streaming" badge — same rule as the filter, carousel and card
+  // ribbon (isNewOnStreaming: landed on streaming within NEW_ON_STREAMING_DAYS).
   let newBadge = "";
   if (ott) {
-    const relTime = new Date(m.ReleaseDate || m.Year || "").getTime();
-    const released = !isNaN(relTime) && relTime <= Date.now();
-    const recentRelease = released && relTime >= Date.now() - 5*30*24*60*60*1000;
-    if (recentRelease) {
+    if (isNewOnStreaming(m)) {
       newBadge = `<div style="margin-top:8px;color:#1DD3B0;font-size:13px;font-weight:600;">📺 New on Streaming</div>`;
     }
   }
@@ -2561,11 +2558,15 @@ function getTierFromScore(score) {
 // Shared definition used by both the "New on Streaming" filter toggle and
 // the small ribbon badge on movie cards, so they always agree with each
 // other: on streaming (in the SELECTED region) right now, AND actually
-// LANDED on streaming within the last 5 months — not when it was
+// LANDED on streaming within the last NEW_ON_STREAMING_DAYS (8 weeks) — not when it was
 // theatrically released. A film can release in theaters, then hit
 // streaming many months later; it should still count as "new" the moment
 // it actually arrives. Reads whichever region's streaming column is
 // currently selected in the Region dropdown (US or UK).
+// How long a film counts as "New on Streaming" after it lands on a
+// service: the ribbon, the filter, the top carousel and the badge in the
+// review all drop it after this. (Was 5 months — far too many films.)
+var NEW_ON_STREAMING_DAYS = 56; // 8 weeks (var: cards can render before this line runs)
 function isNewOnStreaming(m) {
   // Guard: a film can't genuinely be "new on streaming" before its own
   // release date has passed. TMDB/Gemini can occasionally report provider
@@ -2582,7 +2583,7 @@ function isNewOnStreaming(m) {
     ? (m.StreamingUK || m.Streaminguk || "")
     : (m.OTTInfo || m.OTTinfo || m.Streaming || "");
   if (!ott) return false;
-  const cutoff = Date.now() - 5 * 30 * 24 * 60 * 60 * 1000;
+  const cutoff = Date.now() - NEW_ON_STREAMING_DAYS * 24 * 60 * 60 * 1000;
 
   // StreamingSince is only stamped for US availability — there's no
   // dedicated UK "since" column, so UK always falls through to the
@@ -3133,8 +3134,8 @@ function filterMovies(whileTyping, keepAskMode) {
       filtered = filtered.filter(m => !isComingSoon(m));
       if (currentFilter === "new-streaming") {
         // "New on Streaming" = films that are actually on US streaming now AND
-        // were released within the last 5 months. Simple and reliable — a film
-        // shows here from when it lands on streaming until ~5 months post-release,
+        // landed on streaming within the last 8 weeks (isNewOnStreaming). A film
+        // shows here from when it lands on streaming until 8 weeks after that,
         // then rolls off into the regular catalog automatically.
         filtered = filtered.filter(isNewOnStreaming);
       } else if (currentFilter === "now-in-theaters") {
