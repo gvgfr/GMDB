@@ -1858,6 +1858,7 @@ function onOpen() {
     .addItem("Re-score selected movie (click a row first)", "rescoreOneMovie")
     .addItem("Check streaming only for selected movie (cheap, click a row first)", "checkStreamingOnlyForSelectedRow")
     .addItem("Check streaming only for highlighted rows (up to 30 at once)", "checkStreamingForHighlightedRows")
+    .addItem("Show this week's OTT listings (what the daily sweep sees)", "showOttListings")
     .addItem("Check streaming only — last 6 months, no Streaming yet (cheap batch)", "checkStreamingOnlyRecentReleases")
     .addItem("Start automatic streaming check (recent releases, every 4 hrs)", "startAutoCheckStreamingRecentReleases")
     .addItem("Stop automatic streaming check (recent releases)", "stopAutoCheckStreamingRecentReleases")
@@ -4914,6 +4915,25 @@ Reply with JSON only, no other text:
     }
   });
   return answered ? all : null;
+}
+
+// Menu: run just the listings search and show everything it found, with
+// whether each title is in the sheet (and its streaming value) — no changes made.
+function showOttListings() {
+  SpreadsheetApp.getActive().toast("Searching OTT listings (about 30–60 seconds)…", "GMDB", 30);
+  const list = fetchOttListings_();
+  if (!list) { showRunSummary_("The OTT listings search failed (no readable reply from Gemini). See Extensions > Apps Script > Executions for the error."); return; }
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Movies");
+  const n = sheet.getLastRow() - 1;
+  const titles = sheet.getRange(2, 1, n, 1).getDisplayValues(), streams = sheet.getRange(2, 15, n, 1).getValues();
+  const idx = {};
+  titles.forEach((t, i) => { const k = ottNorm_(t[0]); if (k) idx[k] = i; });
+  const lines = list.map(r => {
+    const i = idx[ottNorm_(r.title)];
+    const where = i === undefined ? "not in sheet" : (streams[i][0] ? "in sheet — streaming: " + streams[i][0] : "in sheet — no streaming yet (row " + (i + 2) + ")");
+    return "• " + r.title + " (" + (r.language || "?") + ") — " + (r.platform || "?") + ", " + (r.date || "no date") + " → " + where;
+  });
+  showRunSummary_("Gemini found " + list.length + " film(s) in the OTT listings:\n\n" + (lines.join("\n") || "(none)"));
 }
 
 function runOttSweepIfDue_(sheet, titles, years, languages, streamingVals, force) {
