@@ -2067,9 +2067,11 @@ function checkStreamingOnlyForSelectedRow() {
     if (!existingSince && isRecent) sinceCell.setValue(new Date());
   }
 
+  if (confirmed) clearOttExpected_(sheet, row);
+  const upcoming = confirmed ? null : applyStreamUpcoming_(sheet, row, String(title));
   const summary = confirmed
     ? "\"" + title + "\" confirmed streaming on: " + confirmed + (previous && previous !== confirmed ? " (was: \"" + previous + "\")" : "")
-    : "\"" + title + "\" — not confirmed streaming anywhere right now." + (previous ? " Cleared previous value: \"" + previous + "\"" : "");
+    : "\"" + title + "\" — not confirmed streaming anywhere right now." + (upcoming ? " Announced: " + upcoming.platform + " on " + upcoming.date + "." : "") + (previous ? " Cleared previous value: \"" + previous + "\"" : "");
   SpreadsheetApp.getActive().toast(summary, "GMDB", 8);
 }
 
@@ -2128,7 +2130,8 @@ function checkStreamingForHighlightedRows() {
       // Same as the single-row check: a genuine "not streaming" clears a stale value.
       sheet.getRange(row, 15).setValue("");
       sheet.getRange(row, 16).setValue("");
-      lines.push("— " + x.title + " — not streaming in the US yet" + (x.previous ? " (cleared: " + x.previous + ")" : ""));
+      const u = applyStreamUpcoming_(sheet, row, x.title);
+      lines.push("— " + x.title + " — not streaming in the US yet" + (u ? " · announced: " + u.platform + " on " + u.date : "") + (x.previous ? " (cleared: " + x.previous + ")" : ""));
     }
   });
   showRunSummary_("Checked " + items.length + " movie(s):\n\n" + lines.join("\n") +
@@ -2213,8 +2216,8 @@ function checkStreamingOnlyRecentReleases(e) {
   const dueFirst = eligible.filter(it => sweep.dueRows[it.row]);
   ordered.splice(0, ordered.length, ...dueFirst, ...ordered.filter(it => !sweep.dueRows[it.row]));
 
-  let checked = 0, found = 0, failed = 0;
-  const foundTitles = [];
+  let checked = 0, found = 0, failed = 0, upcomingSaved = 0;
+  const foundTitles = [], upcomingTitles = [];
   const failedTitles = [];
   let stoppedEarly = false;
 
@@ -2269,7 +2272,9 @@ function checkStreamingOnlyRecentReleases(e) {
         Logger.log("checkStreamingOnlyRecentReleases: FOUND '" + title_s + "' (row " + row + ") -> " + confirmed);
       } else {
         // confirmed === "" — genuinely checked, not streaming anywhere right now.
-        Logger.log("checkStreamingOnlyRecentReleases: not confirmed for '" + title_s + "' (row " + row + ")");
+        const u = applyStreamUpcoming_(sheet, row, title_s);
+        if (u) { upcomingSaved++; upcomingTitles.push(title_s + " (" + u.platform + ", " + u.date + ")"); }
+        Logger.log("checkStreamingOnlyRecentReleases: not confirmed for '" + title_s + "' (row " + row + ")" + (u ? " — announced " + u.platform + " " + u.date : ""));
       }
     });
   }
@@ -2286,6 +2291,7 @@ function checkStreamingOnlyRecentReleases(e) {
   if (sweep.ran) summary += "OTT release listings: " + sweep.found + " film(s) found online; " + sweep.matched + " of them in your sheet without streaming yet" +
     (sweep.matched ? " (" + Object.keys(sweep.dueRows).length + " out now, checked first; " + sweep.upcoming + " upcoming date(s) saved)" : "") + ".\n";
   summary += found > 0 ? "Newly found streaming:\n" + foundTitles.join("\n") : "No new streaming found this run.";
+  if (upcomingSaved) summary += "\n\nAnnounced OTT dates saved:\n" + upcomingTitles.join("\n");
   if (failedTitles.length) summary += "\n\nCheck failed (left unchanged) for:\n" + failedTitles.join("\n");
   summary += "\n\n(Full per-title results, including genuinely-unconfirmed ones, are in Extensions > Apps Script > Executions > this run's log.)";
   showRunSummary_(summary);
@@ -5005,7 +5011,9 @@ HOLLYWOOD STUDIO THEATRICAL RELEASES ONLY: if (and only if) ${filmLanguage || "I
 
 ${streamingDateAndPlatformRules_(title)}
 
-Return ONLY the platform name if you can confirm it (e.g. "Netflix"), or exactly "N/A" if you cannot confirm current US streaming availability. Return ONLY that single word or phrase, nothing else — no explanation, no punctuation.`;
+Answer in exactly two lines, nothing else (no explanation, no punctuation):
+Line 1: the platform name if you can confirm it is streaming in the US right now (e.g. Netflix), otherwise exactly N/A.
+Line 2: if it is NOT streaming yet but a FUTURE OTT premiere date has been announced (by the platform, the makers, or Indian OTT listings such as FilmiBeat, OTTplay, 91mobiles, TrackTollywood, Cinebuds — use the newest report, and the new date if postponed), write UPCOMING: <platform> YYYY-MM-DD — otherwise write UPCOMING: none`;
 
   return {
     url: "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + GEMINI_API_KEY,
@@ -5018,6 +5026,31 @@ Return ONLY the platform name if you can confirm it (e.g. "Netflix"), or exactly
     }),
     muteHttpExceptions: true
   };
+}
+
+// Announced future OTT premiere seen by the per-movie check (its second line,
+// "UPCOMING: Netflix 2026-12-18"), kept per title for this run so callers
+// can save it to OTTExpected / OTTExpectedDate. Only the US-available
+// services count (same five as the listings sweep), and only future dates.
+var STREAM_UPCOMING_ = {};
+function noteStreamUpcoming_(title, line) {
+  delete STREAM_UPCOMING_[title];
+  const m = String(line || "").match(/^upcoming\s*:\s*(.+?)\s+(\d{4}-\d{2}-\d{2})/i);
+  if (!m) return;
+  const platform = ottPlatformName_(m[1]);
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  if (platform && m[2] > today) STREAM_UPCOMING_[title] = { platform: platform, date: m[2] };
+}
+// After a "not streaming yet" answer: save the announced date if there is one.
+function applyStreamUpcoming_(sheet, row, title) {
+  const u = STREAM_UPCOMING_[title];
+  if (!u) return null;
+  try {
+    const c = ottExpectedCols_(sheet);
+    sheet.getRange(row, c.p).setValue(u.platform);
+    sheet.getRange(row, c.d).setValue(u.date);
+  } catch (e) { Logger.log("applyStreamUpcoming_: " + e); }
+  return u;
 }
 
 // One movie, one call (the "check selected movie" menu item and fillMovieData
@@ -5057,7 +5090,9 @@ function parseGeminiStreamingResponse_(code, bodyText, title) {
     // treat anything still sentence-length as unconfirmed rather than a
     // platform name.
     const fullText = cand.content.parts.map(p => p.text || "").join("").trim();
-    const text = (fullText.split("\n").map(l => l.trim()).filter(Boolean)[0] || "");
+    const allLines = fullText.split("\n").map(l => l.trim()).filter(Boolean);
+    noteStreamUpcoming_(title, allLines.find(l => /^upcoming\s*:/i.test(l)) || "");
+    const text = (allLines.find(l => !/^upcoming\s*:/i.test(l)) || "");
     if (!text || /^n\/a\b/i.test(text)) return "";
     const cleaned = stripCitationMarkers_(text).replace(/\[\d+(?:\s*,\s*\d+)*\]/g, "").replace(/["'.*]/g, "").trim(); // also numeric citations like [1]
     if (cleaned.length > 60) {
