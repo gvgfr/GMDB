@@ -4869,7 +4869,11 @@ function runOttSweepIfDue_(sheet, titles, years, languages, streamingVals, force
     out.matched++;
     const platform = ottPlatformName_(r.platform);
     if (date <= todayStr) {
-      if (platform) out.dueRows[i + 2] = true; // only the US-available services are worth an immediate check
+      // Out now: check it first this run. Prime Video India too — its US
+      // catalog is separate, but the check itself still demands a US
+      // source, so this can only catch a same-day US release sooner. No
+      // "expected" date is ever saved for Prime (below), for the same reason.
+      if (platform || /prime ?video|amazon/i.test(String(r.platform || ""))) out.dueRows[i + 2] = true;
     } else if (platform) {
       sheet.getRange(i + 2, cols.p).setValue(platform);
       sheet.getRange(i + 2, cols.d).setValue(date);
