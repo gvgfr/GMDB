@@ -2085,7 +2085,13 @@ function checkStreamingOnlyForSelectedRow() {
 // refreshStreamingStatus()'s job, which already runs daily.
 // Batched to respect the 6-min Apps Script execution limit, same pattern as
 // refreshStreamingStatus().
-function checkStreamingOnlyRecentReleases() {
+function checkStreamingOnlyRecentReleases(e) {
+  // Run from the menu (no trigger event) = check now, ignoring the 24-hour
+  // "already checked" rule. That rule is only for the automatic 4-hourly
+  // runs; applying it to a hand-run meant a movie checked earlier that day
+  // (before it landed on streaming) was silently skipped, while "check
+  // selected movie" found it straight away.
+  const manualRun = !(e && e.triggerUid);
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Movies");
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return;
@@ -2115,7 +2121,7 @@ function checkStreamingOnlyRecentReleases() {
     const relTime = new Date(releaseDates[i][0] || "").getTime();
     if (isNaN(relTime) || relTime > Date.now()) continue; // unparsable/future — skip rather than guess
     if (Date.now() - relTime > SIX_MONTHS_MS) continue; // older than 6 months — out of scope
-    eligible.push({ key: streamCheckKey_("SCRECENT_", title, years[i][0]), row: i + 2, i: i });
+    eligible.push({ key: streamCheckKey_("SCRECENT_", title, years[i][0]), row: i + 2, i: i, relTime: relTime });
   }
   // Least-recently-checked first, so rows at the bottom (newest additions)
   // aren't starved by the same top rows every run — and only rows not
@@ -2123,59 +2129,83 @@ function checkStreamingOnlyRecentReleases() {
   // a day. Six 4-hourly runs fit ~120 movies, so a backlog clears within a
   // day without anyone clicking.
   const RECHECK_HOURS = 24;
+  // Within that, films 2-10 weeks after release go first — that's when
+  // Indian films usually land on streaming. Then older ones, then brand-new
+  // releases (rarely streaming in their first two weeks).
+  const DAY = 24 * 60 * 60 * 1000;
+  const band = it => { const age = (Date.now() - it.relTime) / DAY; return age >= 14 && age <= 70 ? 0 : age > 70 ? 1 : 2; };
   const ordered = orderByLastStreamCheck_("SCRECENT_", eligible)
-    .filter(it => Date.now() - it.lastChecked >= RECHECK_HOURS * 60 * 60 * 1000);
+    .filter(it => manualRun || Date.now() - it.lastChecked >= RECHECK_HOURS * 60 * 60 * 1000)
+    .sort((a, b) => band(a) - band(b)); // stable: keeps least-recently-checked order within each band
 
   let checked = 0, found = 0, failed = 0;
   const foundTitles = [];
   const failedTitles = [];
   let stoppedEarly = false;
 
-  for (let n = 0; n < ordered.length; n++) {
+  // Ask Gemini about several movies at once (UrlFetchApp.fetchAll): one at a
+  // time only ~20 fitted in the 3-minute budget, so most of a ~100-movie
+  // queue waited a day or more between checks.
+  const CHUNK = 10;
+  for (let start = 0; start < ordered.length; start += CHUNK) {
     if (Date.now() - startTime > CUTOFF_MS) { stoppedEarly = true; break; }
-    const i = ordered[n].i;
-    const row = ordered[n].row;
-    const title_s = String(titles[i][0]), year_s = String(years[i][0] || ""), lang_s = String(languages[i][0] || "");
-
-    checked++;
-    let confirmed = checkStreamingViaGemini_(title_s, year_s, lang_s);
-    Utilities.sleep(1000); // pace Gemini calls between rows
-    // Retry only while there's time left: a stalled call can take a minute
-    // or more, and two of them after the cutoff ran past the 6-min limit.
-    if (confirmed === null && Date.now() - startTime < CUTOFF_MS) {
+    const chunk = ordered.slice(start, start + CHUNK);
+    const info = chunk.map(it => ({ it: it, title: String(titles[it.i][0]), year: String(years[it.i][0] || ""), lang: String(languages[it.i][0] || "") }));
+    let results;
+    try {
+      results = UrlFetchApp.fetchAll(info.map(x => geminiStreamingRequest_(x.title, x.year, x.lang)))
+        .map((r, k) => parseGeminiStreamingResponse_(r.getResponseCode(), r.getContentText(), info[k].title));
+    } catch (err) {
+      Logger.log("checkStreamingOnlyRecentReleases: batch request failed: " + err);
+      results = info.map(() => null);
+    }
+    // One quick retry for any that failed (rate limit / empty answer), if there's time.
+    const retry = results.map((r, k) => r === null ? k : -1).filter(k => k >= 0);
+    if (retry.length && Date.now() - startTime < CUTOFF_MS) {
       Utilities.sleep(2000);
-      confirmed = checkStreamingViaGemini_(title_s, year_s, lang_s);
-      Utilities.sleep(1000);
+      try {
+        UrlFetchApp.fetchAll(retry.map(k => geminiStreamingRequest_(info[k].title, info[k].year, info[k].lang)))
+          .forEach((r, j) => { results[retry[j]] = parseGeminiStreamingResponse_(r.getResponseCode(), r.getContentText(), info[retry[j]].title); });
+      } catch (err) { Logger.log("checkStreamingOnlyRecentReleases: retry failed: " + err); }
     }
-    // Counted as checked even on failure, so a row that keeps failing goes
-    // to the back of the line instead of eating the start of every run.
-    markStreamChecked_(ordered[n].key);
-    if (confirmed === null) {
-      failed++;
-      failedTitles.push(title_s);
-      Logger.log("checkStreamingOnlyRecentReleases: FAILED (network/API) for '" + title_s + "' (row " + row + ")");
-      continue; // genuine check failure — leave the row untouched, don't guess
-    }
-    if (confirmed) {
-      sheet.getRange(row, 15).setValue(confirmed);
-      // The site shows OTTInfo (col 16) ahead of col 15, so a stale label
-      // left there would hide this find — same label checkStreamingOnlyForSelectedRow writes.
-      sheet.getRange(row, 16).setValue("Available on " + confirmed + " (US)");
-      const sinceCell = sheet.getRange(row, 32);
-      if (!String(sinceCell.getValue() || "").trim()) sinceCell.setValue(new Date());
-      found++;
-      foundTitles.push(title_s + " (" + confirmed + ")");
-      Logger.log("checkStreamingOnlyRecentReleases: FOUND '" + title_s + "' (row " + row + ") -> " + confirmed);
-    } else {
-      // confirmed === "" — genuinely checked, not streaming anywhere right now.
-      Logger.log("checkStreamingOnlyRecentReleases: not confirmed for '" + title_s + "' (row " + row + ")");
-    }
+
+    info.forEach((x, k) => {
+      const confirmed = results[k], row = x.it.row, title_s = x.title;
+      checked++;
+      // Counted as checked even on failure, so a row that keeps failing goes
+      // to the back of the line instead of eating the start of every run.
+      markStreamChecked_(x.it.key);
+      if (confirmed === null) {
+        failed++;
+        failedTitles.push(title_s);
+        Logger.log("checkStreamingOnlyRecentReleases: FAILED (network/API) for '" + title_s + "' (row " + row + ")");
+        return; // genuine check failure — leave the row untouched, don't guess
+      }
+      if (confirmed) {
+        sheet.getRange(row, 15).setValue(confirmed);
+        // The site shows OTTInfo (col 16) ahead of col 15, so a stale label
+        // left there would hide this find — same label checkStreamingOnlyForSelectedRow writes.
+        sheet.getRange(row, 16).setValue("Available on " + confirmed + " (US)");
+        const sinceCell = sheet.getRange(row, 32);
+        if (!String(sinceCell.getValue() || "").trim()) sinceCell.setValue(new Date());
+        found++;
+        foundTitles.push(title_s + " (" + confirmed + ")");
+        Logger.log("checkStreamingOnlyRecentReleases: FOUND '" + title_s + "' (row " + row + ") -> " + confirmed);
+      } else {
+        // confirmed === "" — genuinely checked, not streaming anywhere right now.
+        Logger.log("checkStreamingOnlyRecentReleases: not confirmed for '" + title_s + "' (row " + row + ")");
+      }
+    });
   }
 
-  let summary = "Checked " + checked + " of " + ordered.length + " movie(s) due (" + eligible.length +
-    " recent movie(s) with no Streaming value; each is re-checked every " + RECHECK_HOURS + " hours).\n";
+  let summary = manualRun
+    ? "Checked " + checked + " of " + eligible.length + " recent movie(s) with no Streaming value (least recently checked first).\n"
+    : "Checked " + checked + " of " + ordered.length + " movie(s) due (" + eligible.length +
+      " recent movie(s) with no Streaming value; each is re-checked every " + RECHECK_HOURS + " hours).\n";
   if (stoppedEarly) {
-    summary += (ordered.length - checked) + " still due — the automatic run continues with those, no need to run this again.\n\n";
+    summary += (ordered.length - checked) + (manualRun
+      ? " not reached in this run's 3-minute limit — run it again to continue with those.\n\n"
+      : " still due — the automatic run continues with those, no need to run this again.\n\n");
   }
   summary += found > 0 ? "Newly found streaming:\n" + foundTitles.join("\n") : "No new streaming found this run.";
   if (failedTitles.length) summary += "\n\nCheck failed (left unchanged) for:\n" + failedTitles.join("\n");
@@ -4721,7 +4751,9 @@ function autoAddNewlyStreamingCore() {
 // a confirmation step right before it's about to conclude a movie left
 // streaming — TMDB's own data can lag, and this catches the case where
 // TMDB briefly reports nothing but the movie genuinely never left.
-function checkStreamingViaGemini_(title, year, filmLanguage) {
+// The Gemini request for one movie's US streaming check (built separately so
+// the batch can send several at once).
+function geminiStreamingRequest_(title, year, filmLanguage) {
   const prompt = `Using Google Search, check whether the ${filmLanguage || "Indian"} film "${title}" (${year}) is CURRENTLY available to stream in the US right now. Look for real news articles or official platform announcements, not speculation.
 
 SEARCH STRATEGY — try several angles, not just one query, before giving up:
@@ -4737,13 +4769,33 @@ ${streamingDateAndPlatformRules_(title)}
 
 Return ONLY the platform name if you can confirm it (e.g. "Netflix"), or exactly "N/A" if you cannot confirm current US streaming availability. Return ONLY that single word or phrase, nothing else — no explanation, no punctuation.`;
 
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + GEMINI_API_KEY;
-  const payload = {
-    contents: [{ parts: [{ text: prompt }] }],
-    tools: [{ google_search: {} }],
-    generationConfig: { temperature: 0.1 }
+  return {
+    url: "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + GEMINI_API_KEY,
+    method: "post",
+    contentType: "application/json",
+    payload: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      tools: [{ google_search: {} }],
+      generationConfig: { temperature: 0.1 }
+    }),
+    muteHttpExceptions: true
   };
+}
 
+// One movie, one call (the "check selected movie" menu item and fillMovieData
+// paths). The batch sends many of the same requests at once with fetchAll.
+function checkStreamingViaGemini_(title, year, filmLanguage) {
+  try {
+    const req = geminiStreamingRequest_(title, year, filmLanguage);
+    const response = UrlFetchApp.fetch(req.url, req);
+    return parseGeminiStreamingResponse_(response.getResponseCode(), response.getContentText(), title);
+  } catch (err) {
+    Logger.log("checkStreamingViaGemini_ failed for " + title + ": " + err);
+    return null;
+  }
+}
+
+function parseGeminiStreamingResponse_(code, bodyText, title) {
   // Return contract: a platform name string means confirmed streaming; ""
   // means Gemini actually answered and confirmed it is NOT streaming
   // (a real "N/A"); null means the check itself failed (HTTP error, rate
@@ -4752,14 +4804,6 @@ Return ONLY the platform name if you can confirm it (e.g. "Netflix"), or exactly
   // the difference (refreshStreamingStatus) use it to avoid silently
   // treating "couldn't check" as "checked, nothing found."
   try {
-    const response = UrlFetchApp.fetch(url, {
-      method: "post",
-      contentType: "application/json",
-      payload: JSON.stringify(payload),
-      muteHttpExceptions: true
-    });
-    const code = response.getResponseCode();
-    const bodyText = response.getContentText();
     if (code !== 200) {
       Logger.log("checkStreamingViaGemini_ HTTP " + code + " for '" + title + "': " + bodyText.slice(0, 200));
       return null;
@@ -4801,7 +4845,7 @@ Return ONLY the platform name if you can confirm it (e.g. "Netflix"), or exactly
     }
     return cleaned;
   } catch (err) {
-    Logger.log("checkStreamingViaGemini_ failed for " + title + ": " + err);
+    Logger.log("parseGeminiStreamingResponse_ failed for " + title + ": " + err);
     return null;
   }
 }
