@@ -602,6 +602,9 @@ footer span{color:var(--red);}
 .remind-movie{font-size:15px;color:#c4c0b7;margin-bottom:4px;}
 .remind-opt{font-family:'Inter',sans-serif;font-size:16px;font-weight:700;text-align:left;padding:13px 16px;border-radius:12px;border:1px solid rgba(255,176,32,0.45);background:rgba(255,176,32,0.12);color:#FFD27A;cursor:pointer;touch-action:manipulation;}
 .remind-pick{margin-top:4px;}
+.remind-ott{font-size:14.5px;color:#9be8d6;background:rgba(29,211,176,0.1);border:1px solid rgba(29,211,176,0.35);border-radius:10px;padding:9px 12px;line-height:1.45;}
+.ott-expected{font-size:15px;color:#9be8d6;background:rgba(29,211,176,0.1);border:1px solid rgba(29,211,176,0.35);border-radius:10px;padding:9px 12px;margin-bottom:8px;}
+.ott-expected span{color:#b4b0a7;font-size:13px;}
 .remind-pick label{display:block;font-size:14px;color:#c4c0b7;margin-bottom:6px;}
 .remind-pick input{width:100%;box-sizing:border-box;font-size:16px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:#2a2030;color:#fff;color-scheme:dark;}
 .remind-set{font-size:17px;font-weight:800;padding:13px 18px;margin-top:6px;border-radius:10px;border:none;background:#FFB020;color:#2a1a00;cursor:pointer;}
@@ -1341,6 +1344,26 @@ function getPlatformBadge(m) {
   return { label: known ? known.label : first, color, text: getContrastTextColor_(color) };
 }
 
+// Announced OTT premiere for a movie that isn't streaming yet (OTTExpected /
+// OTTExpectedDate, filled daily by the script from Indian OTT release
+// listings — only for services that are also in the US). Returns null once
+// the date has passed or if nothing's announced.
+function ottExpectedInfo(m) {
+  const platform = String(m.OTTExpected || "").trim();
+  const raw = String(m.OTTExpectedDate || "").trim();
+  const ymd = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!platform || !ymd) return null;
+  const date = new Date(+ymd[1], +ymd[2] - 1, +ymd[3]); // local calendar day, not UTC midnight
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  if (date < today) return null;
+  return { platform, date, label: date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) };
+}
+function ottExpectedHtml_(m) {
+  if (getSelectedRegion() !== "US") return "";
+  const x = ottExpectedInfo(m);
+  return x ? `<div class="ott-expected">📅 Coming to <b>${escapeAskHtml_(x.platform)}</b> on <b>${x.label}</b> <span>(announced)</span></div>` : "";
+}
+
 function buildStreamingButtons(m) {
   const region = getSelectedRegion();
   let ott = region === "UK"
@@ -1368,6 +1391,7 @@ function buildStreamingButtons(m) {
       const showtimes = `https://www.google.com/search?q=${encodeURIComponent(title + " showtimes near me")}`;
       return `<div class="modal-section"><div class="modal-section-label">Where to Watch</div>
         <div style="color:#FFB020;font-size:14px;font-weight:700;margin-bottom:8px;">🎬 Likely in Theaters</div>
+        ${ottExpectedHtml_(m)}
         <div class="ott-wrap">
           <a href="${showtimes}" target="_blank" class="ott-btn" style="--ott-color:#E8442C">🎟️ Find Showtimes Near You</a>
         </div>
@@ -1376,7 +1400,8 @@ function buildStreamingButtons(m) {
 
     // Older film with no streaming data — show a JustWatch lookup link
     return `<div class="modal-section"><div class="modal-section-label">Where to Watch</div>
-      <div class="ott-note">No ${region} streaming data found. <a href="${jwLink}" target="_blank" style="color:#FFB020;">Check JustWatch →</a></div></div>`;
+      ${ottExpectedHtml_(m)}
+      <div class="ott-note">${ottExpectedHtml_(m) ? "Not on streaming yet." : `No ${region} streaming data found.`} <a href="${jwLink}" target="_blank" style="color:#FFB020;">Check JustWatch →</a></div></div>`;
   }
 
   const ottLower = ott.toLowerCase();
@@ -4348,13 +4373,18 @@ function remindMeLater(title) {
   const now = new Date();
   const pad = n => String(n).padStart(2, "0");
   const fmt = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  const start = new Date(); start.setDate(start.getDate() + 1); start.setHours(19, 0, 0, 0);
+  let start = new Date(); start.setDate(start.getDate() + 1); start.setHours(19, 0, 0, 0);
+  // If its OTT premiere is announced, start the picker on that evening.
+  const mv = (allMovies || []).find(x => x.Title === title);
+  const ottX = mv && !getPlatformLabel(mv) ? ottExpectedInfo(mv) : null;
+  if (ottX) { start = new Date(ottX.date); start.setHours(19, 0, 0, 0); if (start <= now) start = new Date(now.getTime() + 3600e3); }
   const t = jsAttrEscape(title);
   document.body.insertAdjacentHTML("beforeend", `
     <div class="remind-backdrop" id="remindBackdrop" onclick="closeRemindSheet_()"></div>
     <div class="remind-sheet" id="remindSheet" role="dialog" aria-label="Remind me">
       <div class="remind-title">⏰ Remind me to watch</div>
       <div class="remind-movie">${escapeAskHtml_(title)}</div>
+      ${ottX ? `<div class="remind-ott">📅 Coming to <b>${escapeAskHtml_(ottX.platform)}</b> on <b>${ottX.label}</b> — set for that evening; change it if you like.</div>` : ""}
       <div class="remind-pick">
         <label for="remindCustom">Pick a date &amp; time</label>
         <input type="datetime-local" id="remindCustom" min="${fmt(now)}" value="${fmt(start)}">

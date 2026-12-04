@@ -2132,11 +2132,22 @@ function checkStreamingOnlyRecentReleases(e) {
   // Within that, films 2-10 weeks after release go first — that's when
   // Indian films usually land on streaming. Then older ones, then brand-new
   // releases (rarely streaming in their first two weeks).
+  // Daily (and on every hand-run): read this week's Indian OTT release
+  // listings. Movies in the sheet that just dropped on a global service are
+  // checked first in this run, whatever the 24-hour rule says; announced
+  // future dates are saved for the site and the app's reminders.
+  let sweep = { dueRows: {}, matched: 0, upcoming: 0, ran: false };
+  try { sweep = runOttSweepIfDue_(sheet, titles, years, languages, streamingVals, manualRun); }
+  catch (err) { Logger.log("OTT sweep failed: " + err); }
+
   const DAY = 24 * 60 * 60 * 1000;
   const band = it => { const age = (Date.now() - it.relTime) / DAY; return age >= 14 && age <= 70 ? 0 : age > 70 ? 1 : 2; };
   const ordered = orderByLastStreamCheck_("SCRECENT_", eligible)
     .filter(it => manualRun || Date.now() - it.lastChecked >= RECHECK_HOURS * 60 * 60 * 1000)
     .sort((a, b) => band(a) - band(b)); // stable: keeps least-recently-checked order within each band
+  // Just-released per the OTT listings: first in line, even if checked today.
+  const dueFirst = eligible.filter(it => sweep.dueRows[it.row]);
+  ordered.splice(0, ordered.length, ...dueFirst, ...ordered.filter(it => !sweep.dueRows[it.row]));
 
   let checked = 0, found = 0, failed = 0;
   const foundTitles = [];
@@ -2188,6 +2199,7 @@ function checkStreamingOnlyRecentReleases(e) {
         sheet.getRange(row, 16).setValue("Available on " + confirmed + " (US)");
         const sinceCell = sheet.getRange(row, 32);
         if (!String(sinceCell.getValue() || "").trim()) sinceCell.setValue(new Date());
+        clearOttExpected_(sheet, row); // it's out now — no "expected on" line any more
         found++;
         foundTitles.push(title_s + " (" + confirmed + ")");
         Logger.log("checkStreamingOnlyRecentReleases: FOUND '" + title_s + "' (row " + row + ") -> " + confirmed);
@@ -2207,6 +2219,8 @@ function checkStreamingOnlyRecentReleases(e) {
       ? " not reached in this run's 3-minute limit — run it again to continue with those.\n\n"
       : " still due — the automatic run continues with those, no need to run this again.\n\n");
   }
+  if (sweep.ran) summary += "OTT release listings: " + sweep.matched + " movie(s) from your sheet listed" +
+    (sweep.matched ? " (" + Object.keys(sweep.dueRows).length + " out now, checked first; " + sweep.upcoming + " upcoming date(s) saved)" : "") + ".\n";
   summary += found > 0 ? "Newly found streaming:\n" + foundTitles.join("\n") : "No new streaming found this run.";
   if (failedTitles.length) summary += "\n\nCheck failed (left unchanged) for:\n" + failedTitles.join("\n");
   summary += "\n\n(Full per-title results, including genuinely-unconfirmed ones, are in Extensions > Apps Script > Executions > this run's log.)";
@@ -4751,6 +4765,121 @@ function autoAddNewlyStreamingCore() {
 // a confirmation step right before it's about to conclude a movie left
 // streaming — TMDB's own data can lag, and this catches the case where
 // TMDB briefly reports nothing but the movie genuinely never left.
+// =============================================
+// OTT RELEASE LISTINGS SWEEP — once a day (and on every hand-run of the
+// "last 6 months" streaming check), Gemini reads the Indian "OTT releases
+// this week / this month" lists (FilmiBeat, OTTplay, 91mobiles,
+// TrackTollywood, Cinebuds) and returns dated film releases. For movies
+// already in the sheet with no streaming yet:
+//  • released on a global service (today or earlier) → checked first in
+//    this run, so a Friday drop is caught the same day;
+//  • announced for a future date → saved in OTTExpected / OTTExpectedDate,
+//    shown on the site ("Coming to Netflix on Dec 18") and used by the
+//    app's Remind Me.
+// Titles that aren't in the sheet are ignored (not added, not listed).
+// =============================================
+const OTT_GLOBAL_PLATFORM_RE = /netflix|sony ?liv|zee ?5|sun ?nxt|\baha\b/i; // same US-available five as streamingDateAndPlatformRules_
+function ottPlatformName_(p) {
+  const s = String(p || "");
+  if (/netflix/i.test(s)) return "Netflix";
+  if (/sony ?liv/i.test(s)) return "SonyLIV";
+  if (/zee ?5/i.test(s)) return "ZEE5";
+  if (/sun ?nxt/i.test(s)) return "Sun NXT";
+  if (/\baha\b/i.test(s)) return "Aha";
+  return "";
+}
+function ottNorm_(t) { return String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, ""); }
+
+// Column numbers for OTTExpected / OTTExpectedDate, adding the headers at
+// the end of row 1 the first time.
+function ottExpectedCols_(sheet) {
+  const lastCol = sheet.getLastColumn();
+  const headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0].map(h => String(h).trim());
+  let p = headers.indexOf("OTTExpected") + 1, d = headers.indexOf("OTTExpectedDate") + 1;
+  if (!p) { p = sheet.getLastColumn() + 1; sheet.getRange(1, p).setValue("OTTExpected"); }
+  if (!d) { d = sheet.getLastColumn() + 1; sheet.getRange(1, d).setValue("OTTExpectedDate"); }
+  return { p: p, d: d };
+}
+function clearOttExpected_(sheet, row) {
+  try {
+    const c = ottExpectedCols_(sheet);
+    if (sheet.getRange(row, c.p).getValue() || sheet.getRange(row, c.d).getValue()) {
+      sheet.getRange(row, c.p).setValue("");
+      sheet.getRange(row, c.d).setValue("");
+    }
+  } catch (e) { /* non-fatal */ }
+}
+
+function fetchOttListings_() {
+  const tz = Session.getScriptTimeZone();
+  const today = new Date();
+  const from = new Date(today.getTime() - 4 * 864e5), to = new Date(today.getTime() + 35 * 864e5);
+  const f = d => Utilities.formatDate(d, tz, "yyyy-MM-dd");
+  const prompt = `Using Google Search, read the current Indian OTT release listings — FilmiBeat, OTTplay, 91mobiles, TrackTollywood and Cinebuds "OTT releases this week" and "this month" pages, plus the platforms' own announcements.
+
+TODAY is ${Utilities.formatDate(today, tz, "MMMM d, yyyy")}.
+List Indian-language FILMS (not web series, TV shows, new seasons or documentaries) whose streaming premiere date is between ${f(from)} and ${f(to)}. For each give the title as listed, its language, the streaming platform, and the premiere date. If sources disagree, use the most recent report, and if a date was postponed use the new date. Skip anything without a specific date.
+
+Reply with JSON only, no other text:
+{"releases":[{"title":"","language":"","platform":"","date":"YYYY-MM-DD"}]}`;
+  const res = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + GEMINI_API_KEY, {
+    method: "post", contentType: "application/json", muteHttpExceptions: true,
+    payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.1, maxOutputTokens: 6000 } })
+  });
+  if (res.getResponseCode() !== 200) { Logger.log("fetchOttListings_ HTTP " + res.getResponseCode() + ": " + res.getContentText().slice(0, 200)); return null; }
+  const cand = (JSON.parse(res.getContentText()).candidates || [])[0] || {};
+  const text = ((cand.content || {}).parts || []).map(x => x.text || "").join("");
+  const parsed = parseGeminiJsonObject_(text);
+  return Array.isArray(parsed && parsed.releases) ? parsed.releases : null;
+}
+
+function runOttSweepIfDue_(sheet, titles, years, languages, streamingVals, force) {
+  const props = PropertiesService.getScriptProperties();
+  const last = Number(props.getProperty("OTT_SWEEP_LAST") || 0);
+  const out = { dueRows: {}, matched: 0, upcoming: 0, ran: false };
+  if (!force && Date.now() - last < 20 * 60 * 60 * 1000) return out; // once a day for the automatic runs
+  const releases = fetchOttListings_();
+  props.setProperty("OTT_SWEEP_LAST", String(Date.now()));
+  if (!releases) return out;
+  out.ran = true;
+
+  // Index the sheet's movies that have no streaming yet.
+  const byNorm = {};
+  for (let i = 0; i < titles.length; i++) {
+    if (!titles[i][0] || streamingVals[i][0]) continue;
+    const n = ottNorm_(titles[i][0]);
+    if (n) (byNorm[n] = byNorm[n] || []).push(i);
+  }
+  const findRow = (title, lang) => {
+    const n = ottNorm_(title); if (!n) return -1;
+    let hits = byNorm[n] || [];
+    if (!hits.length && n.length >= 6) // "Mookuthi Amman 2: X" vs "Mookuthi Amman 2"
+      hits = [].concat(...Object.keys(byNorm).filter(k => k.length >= 6 && (k.indexOf(n) === 0 || n.indexOf(k) === 0)).map(k => byNorm[k]));
+    if (lang) { const same = hits.filter(i => String(languages[i][0]).toLowerCase() === String(lang).toLowerCase()); if (same.length) hits = same; }
+    return hits.length === 1 ? hits[0] : -1; // ambiguous → leave it
+  };
+
+  const cols = ottExpectedCols_(sheet);
+  const todayStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  releases.forEach(r => {
+    const i = findRow(r.title, r.language);
+    if (i < 0) return; // not in the sheet — ignored
+    const date = String(r.date || "").slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    out.matched++;
+    const platform = ottPlatformName_(r.platform);
+    if (date <= todayStr) {
+      if (platform) out.dueRows[i + 2] = true; // only the US-available services are worth an immediate check
+    } else if (platform) {
+      sheet.getRange(i + 2, cols.p).setValue(platform);
+      sheet.getRange(i + 2, cols.d).setValue(date);
+      out.upcoming++;
+    }
+    Logger.log("OTT listing: '" + r.title + "' -> row " + (i + 2) + " " + (r.platform || "?") + " " + date);
+  });
+  return out;
+}
+
 // The Gemini request for one movie's US streaming check (built separately so
 // the batch can send several at once).
 function geminiStreamingRequest_(title, year, filmLanguage) {
@@ -4761,6 +4890,7 @@ SEARCH STRATEGY — try several angles, not just one query, before giving up:
 2. "${title}" Netflix OR Hulu OR "Prime Video" OR "Disney+" OR Max release
 3. "${title}" JustWatch (JustWatch aggregates real US availability, useful even without their API)
 4. "${title}" OTT release date US
+5. "${title}" OTT release date FilmiBeat OR OTTplay OR 91mobiles OR TrackTollywood OR Cinebuds (Indian OTT release listings — dated, specific, and updated weekly)
 
 IMPORTANT: JioHotstar (formerly Hotstar/Disney+ Hotstar) is confirmed geo-blocked outside India entirely — finding news that a film streams there almost always means India availability, NOT the US. Do not report it as a US confirmation. Also beware Amazon Prime Video specifically — it has SEPARATE regional catalogs, so "on Prime Video" in a general source often means Prime Video India, not the US. Only confirm a platform if the source is clearly US-specific. Require at least two credible sources to agree (e.g. JustWatch, Reelgood, or the platform's own US site) — a single vague mention isn't enough; return "N/A" if you can't cross-verify.
 HOLLYWOOD STUDIO THEATRICAL RELEASES ONLY: if (and only if) ${filmLanguage || "Indian"} is English/Hollywood and this had a wide US theatrical opening within roughly the last 30-45 days, be extra skeptical of any streaming claim — the real-world Hollywood norm is a 45+ day exclusivity window before any digital release, longer still before a subscription service. Don't confuse the studio's own streaming service being its eventual home (e.g. a Warner Bros. film will eventually reach HBO Max) or an announced future date with current availability. This does NOT apply to Indian-language films (Tamil, Telugu, Hindi, Malayalam, Kannada, etc.) — Indian OTT platforms routinely pay for much faster exclusive windows (often 3-8 weeks) even for big-budget hits, so a large Indian film streaming within a month of release is normal, not suspicious; evaluate those under the normal cross-verification rules above only.
