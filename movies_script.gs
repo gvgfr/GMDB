@@ -2850,8 +2850,11 @@ function backfillSongPosters() {
   let updated = 0;
   for (let i = 0; i < data.length; i++) {
     const title = data[i][0], movie = data[i][1], year = data[i][2], posterUrl = data[i][9];
-    if (!title || posterUrl || !isRealMovieTitle_(movie)) continue;
-    const poster = tmdbPosterForMovie_(movie, year);
+    if (!title || posterUrl) continue;
+    // Movie poster first; songs with no movie (singles) or no TMDB poster
+    // get their Spotify album cover instead (columns: 4 MusicDirector, 5 Singers).
+    const poster = (isRealMovieTitle_(movie) ? tmdbPosterForMovie_(movie, year) : "") ||
+      spotifyCoverForSong_(title, data[i][4] || data[i][3]);
     if (poster) {
       sheet.getRange(i + 2, 10).setValue(poster);
       updated++;
@@ -3313,6 +3316,36 @@ function searchSpotifySongs_(query) {
   }));
 }
 
+// Album cover from Spotify for a song with no movie poster (independent
+// singles, albums, indie tracks — e.g. "Kalyani"). Picks the result whose
+// track name matches the song and, when artists are known, shares one of
+// them. Returns "" if nothing fits or Spotify isn't reachable.
+function spotifyCoverForSong_(songTitle, artists) {
+  const norm = x => String(x || "").toLowerCase().replace(/\(.*?\)|\[.*?\]/g, "").replace(/[^a-z0-9]+/g, "");
+  const want = norm(songTitle);
+  if (!want) return "";
+  const artistList = String(artists || "").split(/,|&| and /i).map(a => norm(a)).filter(a => a.length >= 3);
+  try {
+    const q = "track:" + songTitle + (artistList.length ? " " + String(artists).split(/,|&/)[0].trim() : "");
+    let results = searchSpotifySongs_(q);
+    if (!results.length) results = searchSpotifySongs_(songTitle);
+    const titleOk = r => { const t = norm(r.title); return t === want || t.indexOf(want) === 0 || want.indexOf(t) === 0; };
+    const artistOk = r => !artistList.length || artistList.some(a => norm(r.artists).indexOf(a) !== -1);
+    // Prefer the original: exact title, most shared artists; remixes, lo-fi,
+    // slowed/reverb, covers, karaoke and instrumentals go to the back.
+    const rawNorm = x => String(x || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+    const scoreOf = r => (rawNorm(r.title) === rawNorm(songTitle) ? 3 : 0) +
+      artistList.filter(a => norm(r.artists).indexOf(a) !== -1).length -
+      (/remix|lo-?fi|slowed|reverb|cover|karaoke|instrumental|version|mashup/i.test(r.title) ? 5 : 0);
+    const best = results.filter(r => r.poster && titleOk(r) && artistOk(r))
+      .sort((a, b) => scoreOf(b) - scoreOf(a))[0];
+    return best ? best.poster : "";
+  } catch (err) {
+    Logger.log("spotifyCoverForSong_ failed for '" + songTitle + "': " + err);
+    return "";
+  }
+}
+
 function addSongEntry_(songTitle, movieHint, posterHint) {
   if (!songTitle) return;
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Songs");
@@ -3350,7 +3383,8 @@ function addSongEntry_(songTitle, movieHint, posterHint) {
   // literally the movie poster anyway. Skip the TMDB lookup entirely when
   // there's no real movie to search for (see isRealMovieTitle_) — searching
   // for "N/A" can return an unrelated film's poster instead of nothing.
-  const poster = (isRealMovieTitle_(review.movie) ? tmdbPosterForMovie_(review.movie, review.year) : "") || posterHint || "";
+  const poster = (isRealMovieTitle_(review.movie) ? tmdbPosterForMovie_(review.movie, review.year) : "") || posterHint ||
+    spotifyCoverForSong_(review.title || songTitle, review.singers || review.musicDirector) || "";
 
   const newRow = sheet.getLastRow() + 1;
   sheet.getRange(newRow, 1, 1, 13).setValues([[
@@ -3456,7 +3490,9 @@ function fillSongData(e) {
 
   // Same placeholder-movie guard as addSongEntry_ — searching TMDB for a
   // movie literally titled "N/A" can return a wrong, unrelated poster.
-  const poster = isRealMovieTitle_(review.movie) ? tmdbPosterForMovie_(review.movie, review.year) : "";
+  // No movie poster (independent single, or TMDB has none) → Spotify album cover.
+  const poster = (isRealMovieTitle_(review.movie) ? tmdbPosterForMovie_(review.movie, review.year) : "") ||
+    spotifyCoverForSong_(review.title || title, stripCitationMarkers_(review.singers || "") || review.musicDirector);
 
   sheet.getRange(row, 1, 1, 13).setValues([[
     review.title || title,
