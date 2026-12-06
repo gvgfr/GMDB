@@ -137,10 +137,11 @@ async function main() {
     fetchJson(API_URL + "?action=movies"),
     fetchJson(API_URL + "?action=songs")
   ]);
-  // Only pages for songs that actually have a poster are worth generating —
-  // without one there's nothing better than the generic site-wide card
-  // anyway, so skip straight to the ?song= fallback for those.
-  const songs = combineSongs(movies, standaloneSongs).filter(s => s.PosterURL);
+  // Every scored song gets a page. Songs without a poster (often ones added
+  // on the Songs tab) used to be skipped, so sharing them produced a bare
+  // link with no title or description; pageHtml() falls back to the site's
+  // share card image for those.
+  const songs = combineSongs(movies, standaloneSongs);
 
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
