@@ -4009,14 +4009,39 @@ function localPlatformAnswer_(q) {
   if (lang) rest = rest.split(langMatch[1]).join(" ");
   rest = rest.replace(/[?!.,']/g, " ").replace(/\b(what|whats|what's|s|is|are|on|streaming|stream|now|right|today|new|latest|movies?|films?|show|me|the|in|us|uk|available|to|watch|list|of|all|good|best|top|video)\b/g, " ").trim();
   if (rest) return null; // there's more to the question than a service name
+  const wantsNew = /\b(new|newest|latest|recent|recently|just)\b/.test(lower);
   const onIt = allMovies.filter(m => Number(m.GauthamScore) > 0 && platform.keys.some(k => getPlatformLabel(m).toLowerCase().includes(k)) &&
     (!lang || String(m.Language || "").trim() === lang));
   const what = lang ? lang + " movies" : "movies";
   if (!onIt.length) return { intro: `None of our reviewed ${what} are listed on ${platform.label} (${getSelectedRegion()}) right now.`, all: [] };
-  const fresh = onIt.filter(isNewOnStreaming).sort((a, b) => String(b.StreamingSince || "").localeCompare(String(a.StreamingSince || ""))).slice(0, 2);
+  const region = getSelectedRegion();
+  const byArrival = (a, b) => streamingSinceKey(b) - streamingSinceKey(a);
+  if (wantsNew) {
+    // "new tamil on netflix": what arrived on the service in the last
+    // 3 months, newest first. (StreamingSince is the day it landed there;
+    // without one, the release date stands in.)
+    const cutoff = Date.now() - 90 * 86400000;
+    const arrived = m => {
+      const since = new Date(m.StreamingSince || m.Streamingsince || "").getTime();
+      if (!isNaN(since)) return since >= cutoff;
+      const rel = new Date(m.ReleaseDate || "").getTime();
+      return !isNaN(rel) && rel >= cutoff;
+    };
+    const recent = onIt.filter(arrived).sort(byArrival);
+    if (recent.length) return {
+      intro: `${recent.length} ${what} arrived on ${platform.label} (${region}) in the last 3 months. Newest first:`,
+      all: recent.map(m => ({ movie: m, why: (m.Takeaway || "") }))
+    };
+    const latest = onIt.slice().sort(byArrival);
+    return {
+      intro: `No ${what} arrived on ${platform.label} (${region}) in the last 3 months. The most recent ones there:`,
+      all: latest.map(m => ({ movie: m, why: m.Takeaway || "" }))
+    };
+  }
+  const fresh = onIt.filter(isNewOnStreaming).sort(byArrival);
   const best = onIt.filter(m => fresh.indexOf(m) === -1).sort((a, b) => Number(b.GauthamScore) - Number(a.GauthamScore));
   return {
-    intro: `${onIt.length} of our reviewed ${what} are on ${platform.label} (${getSelectedRegion()}).${fresh.length ? " New arrivals first, then the best-rated:" : " The best-rated:"}`,
+    intro: `${onIt.length} of our reviewed ${what} are on ${platform.label} (${region}).${fresh.length ? " New arrivals first, then the best-rated:" : " The best-rated:"}`,
     // The whole ordered list: the first 5 show, "Show more" pages through the rest for free.
     all: fresh.map(m => ({ movie: m, why: "New on " + platform.label + "." + (m.Takeaway ? " " + m.Takeaway : "") }))
       .concat(best.map(m => ({ movie: m, why: m.Takeaway || "" })))
@@ -4159,12 +4184,12 @@ function localSmartAnswer_(question) {
   const thisYear = new Date().getFullYear();
   const yearM = q.match(/\b(19[5-9]\d|20[0-4]\d)\b/);
   const decadeM = q.match(/\b(19[5-9]0|20[0-4]0)'?s\b|\b([5-9]0)'?s\b/);
-  let yearFrom = 0, yearTo = 9999;
+  let yearFrom = 0, yearTo = 9999, wantsNew = false, lastSixMonths = false;
   if (decadeM) { const d = decadeM[1] ? Number(decadeM[1]) : 1900 + Number(decadeM[2]); yearFrom = d; yearTo = d + 9; }
   else if (yearM) { yearFrom = yearTo = Number(yearM[1]); }
   else if (/\bthis year\b/.test(q)) { yearFrom = yearTo = thisYear; }
   else if (/\blast year\b/.test(q)) { yearFrom = yearTo = thisYear - 1; }
-  else if (/\b(new|newest|latest|recent|recently)\b/.test(q)) { yearFrom = thisYear - 1; }
+  else if (/\b(new|newest|latest|recent|recently)\b/.test(q)) { yearFrom = thisYear - 1; wantsNew = true; }
   else if (/\b(old|classic|classics|retro|evergreen)\b/.test(q)) { yearTo = 1999; }
   let minScore = 0;
   ASK_TIER_WORDS_.forEach(([re, sc]) => { if (re.test(q)) minScore = Math.max(minScore, sc); });
@@ -4187,6 +4212,13 @@ function localSmartAnswer_(question) {
     const g = String(m.Genre || "");
     return genres.every(x => g.indexOf(x) !== -1);
   }).sort((a, b) => (Number(b.GauthamScore) - Number(a.GauthamScore)) || ((parseInt(b.Year, 10) || 0) - (parseInt(a.Year, 10) || 0)));
+  if (wantsNew) {
+    // "new …": released in the last 6 months when there are any, newest first.
+    const cutoff = Date.now() - 182 * 86400000;
+    const recent = matches.filter(m => { const t = new Date(m.ReleaseDate || "").getTime(); return !isNaN(t) && t >= cutoff; });
+    if (recent.length) { matches.length = 0; recent.forEach(m => matches.push(m)); lastSixMonths = true; }
+    matches.sort((a, b) => releaseKey(b) - releaseKey(a));
+  }
 
   const bits = [];
   if (minScore >= 70) bits.push("top-rated");
@@ -4196,12 +4228,14 @@ function localSmartAnswer_(question) {
   if (platform) bits.push("on " + platform.label);
   if (yearFrom === yearTo) bits.push("from " + yearFrom);
   else if (yearFrom && yearTo !== 9999) bits.push("from the " + yearFrom + "s");
-  else if (yearFrom) bits.push("from " + yearFrom + " on");
+  else if (yearFrom && !wantsNew) bits.push("from " + yearFrom + " on");
   else if (yearTo !== 9999) bits.push("before " + (yearTo + 1));
   const what = bits.join(" ");
   if (!matches.length) return { intro: `No ${what} in our reviews yet — try a different mood, language or year.`, all: [] };
   return {
-    intro: `Here are the ${what} we've reviewed, best first (${matches.length}):`,
+    intro: wantsNew
+      ? `Here are the ${what} ${lastSixMonths ? "released in the last 6 months" : "from " + yearFrom + " on"} we've reviewed, newest first (${matches.length}):`
+      : `Here are the ${what} we've reviewed, best first (${matches.length}):`,
     all: matches.map(m => ({ movie: m, why: m.Takeaway || "" }))
   };
 }
