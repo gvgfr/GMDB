@@ -1372,7 +1372,7 @@ const KNOWN_PLATFORMS = [
   { keys:["sony","liv"], label:"SonyLIV", color:"#FFFFFF", url:t=>`https://www.sonyliv.com/search?searchTerm=${encodeURIComponent(t)}` },
   { keys:["aha"], label:"aha", color:"#FF7E00", url:t=>`https://www.aha.video/search?q=${encodeURIComponent(t)}` },
   { keys:["jiocinema","jio"], label:"JioCinema", color:"#A020F0", url:t=>`https://www.jiocinema.com/search/${encodeURIComponent(t)}` },
-  { keys:["hulu"], label:"Hulu", color:"#1CE783", url:t=>`https://www.hulu.com/search?q=${encodeURIComponent(t)}` },
+  { keys:["hulu"], label:"Hulu", color:"#1CE783", url:t=>`https://www.google.com/search?q=${encodeURIComponent(t + " site:hulu.com")}` }, // hulu.com/search ignores ?q=, so find the film's own Hulu page
   { keys:["youtube"], label:"YouTube", color:"#FF0000", url:t=>`https://www.youtube.com/results?search_query=${encodeURIComponent(t+" full movie")}` },
   { keys:["bbc iplayer","iplayer"], label:"BBC iPlayer", color:"#FF4C98", url:t=>`https://www.bbc.co.uk/iplayer/search?q=${encodeURIComponent(t)}` },
   { keys:["itvx"], label:"ITVX", color:"#FF0055", url:t=>`https://www.itv.com/watch?q=${encodeURIComponent(t)}` },
@@ -4247,6 +4247,66 @@ function showLocalAnswer_(question, local, note) {
   renderAskPicks_(question, intro, local.all.slice(0, ASK_PAGE_SIZE));
 }
 
+// "radika movies", "vijay sethupathi films", "mani ratnam": a person's
+// name (cast or director) answered straight from the catalog, no AI.
+// Names are matched loosely, the way people type them: "radika" finds
+// Radhika and Radikaa (dh/d, aa/a, ee/i…) and one typo is forgiven.
+function askNameKey_(w) {
+  return String(w || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z]/g, "").replace(/([bcdgjkpt])h/g, "$1").replace(/aa+/g, "a").replace(/ee+/g, "i")
+    .replace(/oo+/g, "u").replace(/ii+/g, "i").replace(/(.)\1+/g, "$1");
+}
+function askNameWordMatch_(a, b) {
+  if (a === b) return true;
+  if (a.length < 4 || b.length < 4) return false;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  // one edit apart
+  let i = 0, j = 0, edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}
+let askPeople_ = null;
+function localPersonAnswer_(question) {
+  const words = String(question || "").toLowerCase().replace(/[^a-z\s.']/g, " ").split(/\s+/)
+    .filter(w => w && !/^(movies?|films?|of|starring|with|by|directed|director|actor|actress|hero|heroine|all|best|top|good|the|and|in|acted|show|me|list|from|new|latest|old)$/.test(w))
+    .map(askNameKey_).filter(Boolean);
+  if (!words.length || words.length > 3) return null;
+  if (!askPeople_ || askPeople_.n !== allMovies.length) {
+    const map = {};
+    allMovies.forEach(m => {
+      String(m.Cast || "").split(",").map(x => x.trim()).filter(Boolean).forEach(n => { (map[n] = map[n] || { cast: [], dir: [] }).cast.push(m); });
+      String(m.Director || "").split(/,|&| and /).map(x => x.trim()).filter(Boolean).forEach(n => { (map[n] = map[n] || { cast: [], dir: [] }).dir.push(m); });
+    });
+    askPeople_ = { n: allMovies.length, list: Object.keys(map).map(name => ({ name, keys: name.split(/[\s.]+/).map(askNameKey_).filter(Boolean), films: map[name] })) };
+  }
+  // Every typed word must match a word of the same person's name.
+  let people = askPeople_.list.filter(p => words.every(w => p.keys.some(k => askNameWordMatch_(w, k))));
+  // Spelling variants that match exactly (Radhika, Radikaa for "radika")
+  // beat names that are only a typo away (Rasika).
+  const exact = people.filter(p => words.every(w => p.keys.indexOf(w) !== -1));
+  if (exact.length) people = exact;
+  if (!people.length) return null;
+  // Too vague (one common word matching dozens of people) — leave it to search/AI.
+  if (people.length > 12) return null;
+  const seen = new Set(), all = [];
+  people.forEach(p => p.films.cast.concat(p.films.dir).forEach(m => {
+    if (seen.has(m) || !(Number(m.GauthamScore) > 0) || isComingSoon(m)) return;
+    seen.add(m);
+    const role = p.films.dir.indexOf(m) !== -1 ? "Directed by " + p.name : "With " + p.name;
+    all.push({ movie: m, why: role + "." + (m.Takeaway ? " " + m.Takeaway : "") });
+  }));
+  if (!all.length) return null;
+  all.sort((a, b) => Number(b.movie.GauthamScore) - Number(a.movie.GauthamScore));
+  // Name the people who appear most, at most 4.
+  const names = people.slice().sort((a, b) => (b.films.cast.length + b.films.dir.length) - (a.films.cast.length + a.films.dir.length)).map(p => p.name);
+  const shown = names.length > 4 ? names.slice(0, 4).join(", ") + " and others" : names.length > 1 ? names.slice(0, -1).join(", ") + " or " + names[names.length - 1] : names[0];
+  return { intro: `${all.length} film${all.length === 1 ? "" : "s"} with ${shown} in our reviews, best first:`, all };
+}
+
 async function askMasalaMeter(question) {
   question = String(question || "").replace(/\s+/g, " ").trim().slice(0, 200);
   if (!question) return;
@@ -4265,7 +4325,7 @@ async function askMasalaMeter(question) {
     window.scrollTo({ top: Math.max(0, panel.getBoundingClientRect().top + window.scrollY - offset), behavior: "instant" });
   };
 
-  const local = localPlatformAnswer_(question);
+  const local = localPlatformAnswer_(question) || localPersonAnswer_(question);
   if (local) {
     askState = { question, local: local.all, shown: [] };
     if (!local.all.length) { renderAskPanel_(question, `<div class="ask-intro">${escapeAskHtml_(local.intro)}</div>`); scrollToPanel(); return; }
