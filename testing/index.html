@@ -909,16 +909,16 @@ body[data-mmt-nav="songs"] .mmt-nav [data-v="songs"],body[data-mmt-nav="games"] 
 
 /* search */
 .mmt-header .search-wrap-outer{flex:1 1 260px;min-width:0;margin-left:auto;max-width:520px;padding:0;}
-.mmt-header .search-wrap{max-width:none;margin:0;display:flex;align-items:center;gap:6px;background:var(--n-s2);border:1px solid var(--n-l10);border-radius:16px;padding:3px 3px 3px 12px;}
-.mmt-header .search-wrap:focus-within{border-color:rgba(233,180,76,0.6);}
+.mmt-header .search-wrap{max-width:none;margin:0;display:flex;align-items:center;gap:8px;background:#1b1a24;border:2px solid var(--n-gold);border-radius:16px;padding:3px 3px 3px 12px;box-shadow:0 0 0 3px rgba(233,180,76,0.14),0 0 22px rgba(233,180,76,0.18);}
+.mmt-header .search-wrap:focus-within{border-color:#FFD24A;box-shadow:0 0 0 4px rgba(255,210,74,0.25),0 0 26px rgba(255,210,74,0.25);}
 .mmt-header .search-wrap-below-filters{margin-top:0;}
-.mmt-search-mag{flex:none;}
-.mmt-header .search-input{flex:1;min-width:0;width:auto;background:none;border:0;box-shadow:none;outline:none;color:var(--n-tx);font:400 16px var(--n-sans);padding:8px 2px;border-radius:0;animation:none;}
+.mmt-search-spark{flex:none;font-size:20px;line-height:1;filter:drop-shadow(0 0 6px rgba(255,210,74,0.55));}
+.mmt-header .search-input{flex:1;min-width:0;width:auto;background:none;border:0;box-shadow:none;outline:none;color:var(--n-tx);font:600 16px var(--n-sans);padding:8px 2px;border-radius:0;animation:none;}
 .mmt-header .search-input:focus{box-shadow:none;border:0;}
-.mmt-header .search-input::placeholder{color:var(--n-tx3);}
+.mmt-header .search-input::placeholder{color:#EEF1F7;opacity:.85;font-weight:700;}
 .mmt-header .search-input:placeholder-shown{padding-right:2px;}
 .mmt-header .search-clear{position:static;transform:none;width:30px;height:30px;border-radius:999px;border:0;background:var(--n-sel);color:var(--n-tx2);font-size:12px;flex:none;}
-.mmt-header .search-icon{position:static;transform:none;flex:none;height:36px;min-width:36px;padding:0 10px;border-radius:14px;border:0;background:transparent;color:var(--n-tx3);}
+.mmt-header .search-icon{position:static;transform:none;flex:none;height:36px;min-width:36px;padding:0 10px;border-radius:14px;border:0;background:var(--n-gold);color:var(--n-on-gold);}
 .mmt-header .search-icon svg{width:18px;height:18px;}
 .mmt-header .search-wrap.ask-ready .search-icon{background:var(--n-gold);color:var(--n-on-gold);font:700 14px var(--n-sans);padding:0 14px;border:0;box-shadow:none;border-radius:14px;}
 .mmt-header .search-wrap.ask-ready .search-input{padding-right:2px;}
@@ -1007,6 +1007,7 @@ body[data-mmt-nav="songs"] .mmt-tabbar [data-v="songs"],body[data-mmt-nav="games
 .mmt-rowtext>b{font-weight:700;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .mmt-rowtext>span{font-size:13px;color:var(--n-tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .mmt-rowtext em{font-style:normal;font-weight:700;color:#1DD3B0;}
+.mmt-rowtext em.mmt-em-th{color:#ff6b6b;}
 .mmt-nsrow{align-items:flex-start;padding:12px 0;}
 .mmt-nsrow .mmt-rowtext{gap:4px;}
 .mmt-nsrow-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;}
@@ -1367,7 +1368,7 @@ footer.mmt-footer{text-align:left;padding:0;border-top:1px solid var(--n-l07);ma
     </nav>
     <div class="search-wrap-outer">
   <div class="search-wrap search-wrap-below-filters">
-    <svg class="mmt-search-mag" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#7D869A" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+    <span class="mmt-search-spark" aria-hidden="true">✨</span>
     <input class="search-input" type="text" placeholder="Search a film, star, director — or ask for a pick" id="searchInput" oninput="handleSearchInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();searchEnter();}" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" name="movie-search-field"/>
     <div id="suggestions" class="suggestions"></div>
     <button class="search-clear" id="searchClear" onclick="clearSearch()" title="Clear search" aria-label="Clear search">✕</button>
@@ -5787,6 +5788,18 @@ function mmtTopRows_(lang, compact) {
 function mmtLangTabs_(current, fn) {
   return `<div class="mmt-tabs">${MMT_LANGS.map(l => `<button class="${l === current ? "on" : ""}" onclick="${fn}('${l}')">${l}</button>`).join("")}</div>`;
 }
+function mmtNsRow_(m, i, theater) {
+  const plat = mmtPlatformsOf(m)[0];
+  const rel = theater && /^\d{4}-\d{2}-\d{2}/.test(m.ReleaseDate || "")
+    ? "Released " + new Date(m.ReleaseDate.slice(0, 10) + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
+  const extra = theater ? (rel ? ` · <em class="mmt-em-th">${rel}</em>` : "") : (plat ? ` · <em>${mmtEsc(plat)}</em>` : "");
+  return `<button class="mmt-nsrow" onclick="${mmtOpenAttr(m)}" style="animation-delay:${i * 0.04}s">
+        <span class="mmt-thumb mmt-thumb-l">${mmtImg(m)}</span>
+        <span class="mmt-rowtext"><span class="mmt-nsrow-top"><b>${mmtEsc(m.Title)}</b>${mmtPill(m)}</span>
+          <span>${mmtEsc(m.Language)} · ${mmtEsc(m.Year)}${extra}</span>
+          ${m.Takeaway ? `<span class="mmt-clamp2">${mmtEsc(m.Takeaway)}</span>` : ""}</span>
+      </button>`;
+}
 function mmtHomeLang(l) { MMT.homeLang = l; mmtRenderHome(); }
 function mmtTopLang(l) { MMT.topLang = l; mmtRenderTop10(); }
 function mmtRenderHome() {
@@ -5797,12 +5810,6 @@ function mmtRenderHome() {
   const year = mmtHomeYear_();
   const pool = scored.filter(m => parseInt(m.Year, 10) === year).sort(mmtByScore);
   const feat = pool.find(m => m.PosterURL && m.Takeaway) || pool[0];
-  const picks = [];
-  MMT_LANGS.forEach(l => {
-    const m = pool.find(x => x !== feat && String(x.Language || "").trim() === l && x.PosterURL);
-    if (m) picks.push(m);
-  });
-  picks.sort(mmtByScore);
   const issueDate = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
   let html = `<div class="mmt-issue"><span>The Masala Meter Review</span><span>${issueDate} · ${scored.length} films scored</span></div>`;
 
@@ -5825,19 +5832,6 @@ function mmtRenderHome() {
     </button>`;
   }
 
-  if (picks.length) {
-    html += `<section class="mmt-sec">${mmtSecHead_(`Editor’s picks of ${year}`, `<button class="mmt-link" onclick="mmtGo('browse')">Browse all →</button>`)}
-      <div class="mmt-picks">${picks.slice(0, 4).map((m, i) => `<button class="mmt-pick" onclick="${mmtOpenAttr(m)}" style="animation-delay:${i * 0.06}s">
-        <span class="mmt-pick-poster">${mmtImg(m)}</span>
-        <span class="mmt-pick-body">
-          <span class="mmt-eyebrow">${mmtEsc(m.Language)} · ${mmtEsc(m.Year)}</span>
-          <span class="mmt-pick-title">${mmtEsc(m.Title)}</span>
-          ${m.Takeaway ? `<span class="mmt-pick-tk">${mmtEsc(m.Takeaway)}</span>` : ""}
-          <span class="mmt-pick-foot">${mmtPill(m)}<i>“${MMT_MEAN[getTierFromScore(m.GauthamScore)] || ""}”</i></span>
-        </span>
-      </button>`).join("")}</div></section>`;
-  }
-
   html += `<section class="mmt-sec">${mmtSecHead_("The Masala Meter key", `<span class="mmt-hint">Tap a tier to browse it</span>`)}
     <div class="mmt-key">${MASALA_TIERS.map(t => {
       const n = scored.filter(m => getTierFromScore(m.GauthamScore) === t.name).length;
@@ -5848,18 +5842,14 @@ function mmtRenderHome() {
       </button>`;
     }).join("")}</div></section>`;
 
+  const th = allMovies.filter(m => !isComingSoon(m) && isNowInTheaters(m)).sort((a, b) => releaseKey(b) - releaseKey(a)).slice(0, 6);
   const ns = allMovies.filter(isNewOnStreaming).sort((a, b) => streamingSinceKey(b) - streamingSinceKey(a)).slice(0, 6);
   html += `<section class="mmt-sec mmt-two">
-    <div>${mmtSecHead_(`Top 10 of ${top10Year()}`, `<button class="mmt-link" onclick="MMT.topLang=MMT.homeLang;mmtGo('top10')">Full lists →</button>`)}
-      ${mmtLangTabs_(MMT.homeLang, "mmtHomeLang")}
-      <div class="mmt-toplist">${mmtTopRows_(MMT.homeLang, true)}</div></div>
+    <div>${mmtSecHead_("Now in theaters", `<button class="mmt-link" onclick="mmtQuick('nowInTheatersBtn')">See all →</button>`)}
+      ${th.length ? th.map((m, i) => mmtNsRow_(m, i, true)).join("") : `<div class="mmt-empty">Nothing in theaters right now — check back soon.</div>`}
+    </div>
     <div>${mmtSecHead_("New on streaming", `<button class="mmt-link" onclick="mmtQuick('newStreamBtn')">See all →</button>`)}
-      ${ns.length ? ns.map((m, i) => `<button class="mmt-nsrow" onclick="${mmtOpenAttr(m)}" style="animation-delay:${i * 0.04}s">
-        <span class="mmt-thumb mmt-thumb-l">${mmtImg(m)}</span>
-        <span class="mmt-rowtext"><span class="mmt-nsrow-top"><b>${mmtEsc(m.Title)}</b>${mmtPill(m)}</span>
-          <span>${mmtEsc(m.Language)} · ${mmtEsc(m.Year)}${mmtPlatformsOf(m)[0] ? ` · <em>${mmtEsc(mmtPlatformsOf(m)[0])}</em>` : ""}</span>
-          ${m.Takeaway ? `<span class="mmt-clamp2">${mmtEsc(m.Takeaway)}</span>` : ""}</span>
-      </button>`).join("") : `<div class="mmt-empty">Nothing new on streaming right now — check back soon.</div>`}
+      ${ns.length ? ns.map((m, i) => mmtNsRow_(m, i, false)).join("") : `<div class="mmt-empty">Nothing new on streaming right now — check back soon.</div>`}
     </div></section>`;
 
   html += `<section class="mmt-sec">${mmtSecHead_("Browse by language")}
