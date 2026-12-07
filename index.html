@@ -4003,14 +4003,20 @@ function localPlatformAnswer_(q) {
   if (!platform) return null;
   let rest = lower;
   platform.keys.concat([platform.label.toLowerCase()]).forEach(k => { rest = rest.split(k).join(" "); });
+  // A language is fine too: "new tamil on netflix", "hindi movies on prime".
+  const langMatch = rest.match(/\b(tamil|hindi|malayalam|telugu|kannada|english)\b/);
+  const lang = langMatch ? langMatch[1][0].toUpperCase() + langMatch[1].slice(1) : "";
+  if (lang) rest = rest.split(langMatch[1]).join(" ");
   rest = rest.replace(/[?!.,']/g, " ").replace(/\b(what|whats|what's|s|is|are|on|streaming|stream|now|right|today|new|latest|movies?|films?|show|me|the|in|us|uk|available|to|watch|list|of|all|good|best|top|video)\b/g, " ").trim();
   if (rest) return null; // there's more to the question than a service name
-  const onIt = allMovies.filter(m => Number(m.GauthamScore) > 0 && platform.keys.some(k => getPlatformLabel(m).toLowerCase().includes(k)));
-  if (!onIt.length) return { intro: `None of our reviewed movies are listed on ${platform.label} (${getSelectedRegion()}) right now.`, all: [] };
+  const onIt = allMovies.filter(m => Number(m.GauthamScore) > 0 && platform.keys.some(k => getPlatformLabel(m).toLowerCase().includes(k)) &&
+    (!lang || String(m.Language || "").trim() === lang));
+  const what = lang ? lang + " movies" : "movies";
+  if (!onIt.length) return { intro: `None of our reviewed ${what} are listed on ${platform.label} (${getSelectedRegion()}) right now.`, all: [] };
   const fresh = onIt.filter(isNewOnStreaming).sort((a, b) => String(b.StreamingSince || "").localeCompare(String(a.StreamingSince || ""))).slice(0, 2);
   const best = onIt.filter(m => fresh.indexOf(m) === -1).sort((a, b) => Number(b.GauthamScore) - Number(a.GauthamScore));
   return {
-    intro: `${onIt.length} of our reviewed movies are on ${platform.label} (${getSelectedRegion()}).${fresh.length ? " New arrivals first, then the best-rated:" : " The best-rated:"}`,
+    intro: `${onIt.length} of our reviewed ${what} are on ${platform.label} (${getSelectedRegion()}).${fresh.length ? " New arrivals first, then the best-rated:" : " The best-rated:"}`,
     // The whole ordered list: the first 5 show, "Show more" pages through the rest for free.
     all: fresh.map(m => ({ movie: m, why: "New on " + platform.label + "." + (m.Takeaway ? " " + m.Takeaway : "") }))
       .concat(best.map(m => ({ movie: m, why: m.Takeaway || "" })))
