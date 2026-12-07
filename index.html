@@ -844,6 +844,7 @@ footer span{color:var(--red);}
 .btn-top10{display:none;background:rgba(233,180,76,0.12);color:#E9B44C;border:1.5px solid #E9B44C;font-weight:700;}
 .btn-top10:hover{background:rgba(233,180,76,0.22);}
 @media (min-width:1100px){.btn-top10{display:inline-block;}}
+@media (max-width:1099px){.header-actions .btn-songs,.header-actions .btn-games{display:none;}}
 .top10-langs{display:flex;gap:6px;overflow-x:auto;margin:10px 0 12px;scrollbar-width:none;}
 .top10-langs::-webkit-scrollbar{display:none;}
 .top10-langs button{flex:none;height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,0.3);background:rgba(0,0,0,0.25);color:#fff;font:700 14px 'Inter',sans-serif;cursor:pointer;}
@@ -1169,36 +1170,51 @@ footer span{color:var(--red);}
       <h2 class="about-title" style="font-size:1.8rem;">How to<br/><span>Use This Site</span></h2>
       <button class="modal-close" style="position:relative;top:auto;right:auto;" onclick="document.getElementById('howToModal').classList.remove('open')">✕</button>
     </div>
-    <p style="font-size:17px;color:var(--text2);margin-bottom:1.5rem;line-height:1.65;">A quick tour of what's on the page — for how scores themselves work, see "About Masala Meter" instead.</p>
+    <p style="font-size:17px;color:var(--text2);margin-bottom:1.5rem;line-height:1.65;">A quick tour of the site. For how the scores work, tap <b>About</b>.</p>
 
     <div class="about-section">
-      <p class="about-section-label">🔍 Search</p>
-      <p style="font-size:17px;color:var(--text);line-height:1.75;">Type a title to jump straight to it — searches every movie in the catalog, not just what's currently showing on screen.</p>
+      <p class="about-section-label">✨ Search &amp; Ask</p>
+      <p style="font-size:17px;color:var(--text);line-height:1.75;">The gold search bar stays at the top of every page. Type a film, star or director to jump straight to it. Or describe what you're in the mood for, like <i>"a feel-good Malayalam family film"</i>, and tap <b>✨ Ask</b> for picks from our reviews.</p>
     </div>
 
     <div class="about-section">
-      <p class="about-section-label">🎚️ Filters &amp; Sort</p>
-      <p style="font-size:17px;color:var(--text);line-height:1.75;">The button row narrows what's showing — <b>New on Streaming</b>, <b>Now in Theaters</b>, <b>Releasing Soon</b> (new films not out yet), <b>Coming to OTT</b> (out already, with a streaming date announced), plus Genre and Language dropdowns. The Sort dropdown changes the order within whatever's currently filtered.</p>
+      <p class="about-section-label">📱 Bottom bar (phone &amp; iPad)</p>
+      <p style="font-size:17px;color:var(--text);line-height:1.75;"><b>Home</b> takes you back to the top. <b>Browse</b> jumps to the full film database. <b>Top 10</b> opens this year's best per language. <b>Songs</b> and <b>Games</b> open those sections. On a laptop, Top 10, Songs and Games are buttons at the top instead.</p>
     </div>
 
     <div class="about-section">
-      <p class="about-section-label">🔥 Tier Legend</p>
-      <p style="font-size:17px;color:var(--text);line-height:1.75;">Tap a fire-tier (Vera Level, Semma, Paakkalam…) above the grid to show only films at that tier. Tap it again to clear.</p>
+      <p class="about-section-label">🏆 Top 10</p>
+      <p style="font-size:17px;color:var(--text);line-height:1.75;">The ten highest-scored films of the year for each language. Use the language tabs at the top to switch between Tamil, Hindi, Malayalam, Telugu and Kannada.</p>
     </div>
 
     <div class="about-section">
-      <p class="about-section-label">🌍 Region Toggle</p>
-      <p style="font-size:17px;color:var(--text);line-height:1.75;">Switches "Where to Watch" between US and UK streaming availability for whichever movie you're viewing.</p>
+      <p class="about-section-label">🎚️ Browse: filters &amp; sort</p>
+      <p style="font-size:17px;color:var(--text);line-height:1.75;">The button row narrows the list: <b>All Movies</b>, <b>New on Streaming</b>, <b>Highest Rated</b>, <b>Releasing Soon</b> (not out yet), <b>Coming to OTT</b> (out, with a streaming date announced), <b>New Releases</b> and <b>Now in Theaters</b>. The <b>Sort</b>, <b>Language</b> and <b>Year</b> menus refine it further.</p>
+    </div>
+
+    <div class="about-section">
+      <p class="about-section-label">🔥 Tier legend</p>
+      <p style="font-size:17px;color:var(--text);line-height:1.75;">Tap a fire tier (Vera Level, Semma, Paakkalam…) above the films to show only that tier. Tap it again to clear.</p>
+    </div>
+
+    <div class="about-section">
+      <p class="about-section-label">🌍 Region</p>
+      <p style="font-size:17px;color:var(--text);line-height:1.75;">Switches "Where to Watch" between US and UK streaming services.</p>
     </div>
 
     <div class="about-section">
       <p class="about-section-label">↗ Share</p>
-      <p style="font-size:17px;color:var(--text);line-height:1.75;">On any movie, gets you a link with that film's own poster and score attached — so it previews properly when you send it, instead of showing a generic card.</p>
+      <p style="font-size:17px;color:var(--text);line-height:1.75;">On any film, gets you a link with that film's own poster and score, so it previews properly when you send it.</p>
     </div>
 
     <div class="about-section">
       <p class="about-section-label">♪ Songs</p>
-      <p style="font-size:17px;color:var(--text);line-height:1.75;">A separate catalog of song-only reviews — browse or search independently of the movie it's from.</p>
+      <p style="font-size:17px;color:var(--text);line-height:1.75;">Every hit song we've scored, in one place. Search by song, film or composer, and play it on Spotify or YouTube.</p>
+    </div>
+
+    <div class="about-section">
+      <p class="about-section-label">🎮 Games</p>
+      <p style="font-size:17px;color:var(--text);line-height:1.75;">Dumb Charades, Higher or Lower and Filmy Face-off, built from the films we've reviewed. Pick a language and play.</p>
     </div>
   </div>
 </div>
