@@ -1352,7 +1352,9 @@ body[data-mmt-nav="songs"] .mmt-tabbar [data-v="songs"],body[data-mmt-nav="games
 @media (max-width:1099px){
   .mmt-toprow,.mmt-nsrow{align-items:flex-start;gap:14px;padding:14px 0;}
   .mmt-toplist-box .mmt-toprow{padding:14px 12px;}
-  .mmt-thumb,.mmt-thumb-l,.mmt-toplist-box .mmt-thumb{width:96px;border-radius:6px;}
+  .mmt-thumb,.mmt-thumb-l,.mmt-toplist-box .mmt-thumb{width:112px;border-radius:8px;}
+  .mmt-nsrow .mmt-rowtext{align-self:center;}
+  .mmt-nsrow-top{flex-direction:column;align-items:flex-start;gap:8px;}
   .mmt-rank,.mmt-toplist-box .mmt-rank{width:30px;font-size:28px;align-self:center;}
   .mmt-rowtext{gap:6px;padding-top:2px;}
   .mmt-rowtext>b,.mmt-nsrow-top b{font-size:18.5px;line-height:1.25;white-space:normal;}
@@ -5872,7 +5874,7 @@ function mmtNsRow_(m, i, theater) {
         <span class="mmt-thumb mmt-thumb-l">${mmtImg(m)}</span>
         <span class="mmt-rowtext"><span class="mmt-nsrow-top"><b>${mmtEsc(m.Title)}</b>${mmtPill(m)}</span>
           <span>${mmtEsc(m.Language)} · ${mmtEsc(m.Year)}${extra}</span>
-          ${m.Takeaway ? `<span class="mmt-clamp2">${mmtEsc(m.Takeaway)}</span>` : ""}</span>
+</span>
       </button>`;
 }
 function mmtHomeLang(l) { MMT.homeLang = l; mmtRenderHome(); }
