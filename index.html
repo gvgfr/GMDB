@@ -32,7 +32,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link rel="preconnect" href="https://script.google.com"/>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Inter:wght@400;500;600&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&display=swap" rel="stylesheet"/>
+<link href="fonts/fonts.css" rel="stylesheet"/><!-- Noir: self-hosted DM Serif Display + Figtree -->
 
 <!-- "Add to Home Screen" support: an icon + standalone-launch metadata so
      the site behaves like a real app once added (own icon, no browser
@@ -836,6 +836,504 @@ footer span{color:var(--red);}
 .install-sheet-step b{color:var(--text);}
 .install-sheet-cta{width:100%;margin-top:14px;padding:12px;border-radius:8px;background:var(--red);color:white;border:none;font-size:14.5px;font-weight:700;cursor:pointer;}
 .install-sheet-cta:hover{background:var(--red2);}
+
+/* =========================================================
+   NOIR REDESIGN (testing/ only) — appended last so it wins.
+   ========================================================= */
+:root{
+  --n-bg:#080B12;--n-s1:#0F1420;--n-s2:#111726;--n-s3:#151C2B;--n-s4:#18202F;--n-hover:#1F2838;
+  --n-modal:#0D121C;--n-sunk:#0B0F18;--n-sel:#263043;--n-handle:#34405A;
+  --n-tx:#EEF1F7;--n-body:#CDD3DF;--n-tx2:#A3ABBC;--n-tx3:#7D869A;--n-ghost:#4A5368;
+  --n-gold:#E9B44C;--n-gold-h:#D49E35;--n-on-gold:#1a1204;
+  --n-l07:rgba(255,255,255,0.07);--n-l10:rgba(255,255,255,0.10);--n-l12:rgba(255,255,255,0.12);--n-l16:rgba(255,255,255,0.16);
+  --n-ease:cubic-bezier(.22,1,.36,1);
+  --n-serif:'DM Serif Display',Georgia,serif;--n-sans:'Figtree',system-ui,-apple-system,sans-serif;
+  --n-pad:clamp(16px,3vw,32px);--n-max:1320px;
+  /* legacy tokens re-pointed so older pieces (popups, add forms) match */
+  --bg:#080B12;--bg2:#0F1420;--bg3:#18202F;--text:#EEF1F7;--text2:#A3ABBC;--text3:#7D869A;--border:rgba(255,255,255,0.10);
+}
+html{scroll-behavior:auto;}
+body{font-family:var(--n-sans);background:var(--n-bg);color:var(--n-tx);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;}
+button,input,select,textarea{font-family:var(--n-sans);}
+::-webkit-scrollbar{height:6px;width:8px}::-webkit-scrollbar-thumb{background:var(--n-sel);border-radius:14px}::-webkit-scrollbar-track{background:transparent}
+select option{background:var(--n-s4);color:var(--n-tx);}
+button{transition:background-color .2s ease,border-color .2s ease,color .2s ease,transform .3s var(--n-ease),box-shadow .3s var(--n-ease),opacity .2s ease;}
+button:active{transform:scale(.97);}
+body:has(.modal-overlay.open:not(.mmt-inview)){overflow:hidden;}
+
+@keyframes mmIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes mmCard{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes mmFade{from{opacity:0}to{opacity:1}}
+@keyframes mmUp{from{opacity:0;transform:translateY(40px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes mmSheet{from{transform:translateY(100%)}to{transform:none}}
+@keyframes mmDrop{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+@keyframes mmBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes mmToast{from{opacity:0;transform:translate(-50%,16px) scale(.96)}to{opacity:1;transform:translate(-50%,0)}}
+
+/* ---------- views ---------- */
+.mmt-legacy,.to-search-btn,#toSearchBtn{display:none!important;}
+.mmt-main{max-width:var(--n-max);margin:0 auto;padding:0 var(--n-pad);}
+.mmt-view{display:none;}
+body[data-mmt-view="home"] #mmtHome,body[data-mmt-view="browse"] #mmtBrowse,body[data-mmt-view="top10"] #mmtTop10,
+body[data-mmt-view="songs"] #mmtPage,body[data-mmt-view="games"] #mmtPage,body[data-mmt-view="about"] #mmtPage{display:block;animation:mmIn .5s var(--n-ease) both;}
+.mmt-h1{margin:0;padding-top:12px;border-top:1px solid var(--n-gold);font:400 clamp(32px,4.6vw,52px)/1.05 var(--n-serif);letter-spacing:-0.02em;color:var(--n-tx);}
+.mmt-h2{margin:0;font:400 clamp(22px,2.6vw,30px)/1.15 var(--n-serif);letter-spacing:-0.02em;color:var(--n-tx);}
+.mmt-sub{margin:0;font-size:14px;color:var(--n-tx2);}
+.mmt-eyebrow{font:700 11px var(--n-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--n-tx3);}
+.mmt-empty{padding:18px 0;color:var(--n-tx2);font-size:15px;}
+.mmt-gold{color:var(--n-gold);}
+
+/* ---------- header ---------- */
+header.mmt-header{position:sticky;top:0;z-index:100;height:auto;display:block;padding:env(safe-area-inset-top) 0 0;background:rgba(8,11,18,0.85);backdrop-filter:saturate(140%) blur(16px);-webkit-backdrop-filter:saturate(140%) blur(16px);border-bottom:1px solid var(--n-l12);}
+.mmt-mast{max-width:var(--n-max);margin:0 auto;padding:12px var(--n-pad) 10px;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;}
+.mmt-mast-left{min-width:0;font:700 11px var(--n-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--n-tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.mmt-logo{background:none;border:0;padding:0;cursor:pointer;display:flex;align-items:center;gap:10px;color:var(--n-tx);justify-self:center;}
+.mmt-logo img{width:36px;height:36px;border-radius:14px;display:block;}
+.mmt-logo>span{font:400 26px/1 var(--n-serif);letter-spacing:.01em;text-transform:uppercase;white-space:nowrap;}
+.mmt-mast-right{display:flex;gap:6px;justify-self:end;}
+.mmt-round,.mmt-pill,.mmt-listbtn{height:36px;min-width:36px;border-radius:999px;border:1px solid var(--n-l12);background:transparent;color:var(--n-tx);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;font:600 14px var(--n-sans);}
+.mmt-round{width:36px;font-size:15px;font-weight:700;}
+.mmt-pill{padding:0 14px;white-space:nowrap;}
+.mmt-listbtn{padding:0 11px;}
+.mmt-round:hover,.mmt-pill:hover,.mmt-listbtn:hover{background:var(--n-s4);}
+.mmt-app-only{display:none!important;}
+body.mmt-app .mmt-app-only{display:inline-flex!important;}
+.mmt-row2{border-top:1px solid rgba(255,255,255,0.08);}
+.mmt-row2-in{max-width:var(--n-max);margin:0 auto;padding:6px var(--n-pad);display:flex;flex-wrap:wrap;align-items:center;gap:6px 20px;}
+.mmt-nav{display:flex;gap:2px;}
+.mmt-nav button{background:none;color:var(--n-tx2);border:0;border-bottom:2px solid transparent;padding:10px 11px 8px;font:600 15px var(--n-sans);cursor:pointer;white-space:nowrap;}
+.mmt-nav button:hover{color:var(--n-tx);}
+body[data-mmt-nav="home"] .mmt-nav [data-v="home"],body[data-mmt-nav="browse"] .mmt-nav [data-v="browse"],body[data-mmt-nav="top10"] .mmt-nav [data-v="top10"],
+body[data-mmt-nav="songs"] .mmt-nav [data-v="songs"],body[data-mmt-nav="games"] .mmt-nav [data-v="games"],body[data-mmt-nav="mylist"] .mmt-nav [data-v="mylist"]{color:var(--n-tx);border-bottom-color:var(--n-gold);}
+
+/* search */
+.mmt-header .search-wrap-outer{flex:1 1 260px;min-width:0;margin-left:auto;max-width:520px;padding:0;}
+.mmt-header .search-wrap{max-width:none;margin:0;display:flex;align-items:center;gap:8px;background:#1b1a24;border:2px solid var(--n-gold);border-radius:16px;padding:3px 3px 3px 12px;box-shadow:0 0 0 3px rgba(233,180,76,0.14),0 0 22px rgba(233,180,76,0.18);}
+.mmt-header .search-wrap:focus-within{border-color:#FFD24A;box-shadow:0 0 0 4px rgba(255,210,74,0.25),0 0 26px rgba(255,210,74,0.25);}
+.mmt-header .search-wrap-below-filters{margin-top:0;}
+.mmt-search-spark{flex:none;font-size:20px;line-height:1;filter:drop-shadow(0 0 6px rgba(255,210,74,0.55));}
+.mmt-header .search-input{flex:1;min-width:0;width:auto;background:none;border:0;box-shadow:none;outline:none;color:var(--n-tx);font:600 16px var(--n-sans);padding:8px 2px;border-radius:0;animation:none;}
+.mmt-header .search-input:focus{box-shadow:none;border:0;}
+.mmt-header .search-input::placeholder{color:#EEF1F7;opacity:.85;font-weight:700;}
+.mmt-header .search-input:placeholder-shown{padding-right:2px;}
+.mmt-header .search-clear{position:static;transform:none;width:30px;height:30px;border-radius:999px;border:0;background:var(--n-sel);color:var(--n-tx2);font-size:12px;flex:none;}
+.mmt-header .search-icon{position:static;transform:none;flex:none;height:36px;min-width:36px;padding:0 10px;border-radius:14px;border:0;background:var(--n-gold);color:var(--n-on-gold);}
+.mmt-header .search-icon svg{width:18px;height:18px;}
+.mmt-header .search-wrap.ask-ready .search-icon{background:var(--n-gold);color:var(--n-on-gold);font:700 14px var(--n-sans);padding:0 14px;border:0;box-shadow:none;border-radius:14px;}
+.mmt-header .search-wrap.ask-ready .search-input{padding-right:2px;}
+.mmt-header .suggestions{top:calc(100% + 6px);background:var(--n-s2);border:1px solid var(--n-l10);border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,0.6);max-height:65vh;z-index:150;animation:mmDrop .22s var(--n-ease) both;}
+.mmt-header .suggestion-item{border-bottom:1px solid var(--n-l07);}
+.mmt-header .suggestion-item:hover,.mmt-header .suggestion-item.active{background:var(--n-s4);}
+.mmt-header .suggestion-title{font-size:15px;color:var(--n-tx);}
+.mmt-header .suggestion-meta{font-size:13px;color:var(--n-tx2);}
+.mmt-header .ask-suggestion{background:var(--n-s4)!important;border:1px solid rgba(233,180,76,0.45)!important;box-shadow:none!important;}
+.mmt-header .ask-suggestion b{color:var(--n-gold);}
+.mmt-header .ask-spark{background:var(--n-gold);box-shadow:none;}
+.mmt-header .ask-go{background:var(--n-gold);color:var(--n-on-gold);}
+
+/* ---------- tab bar (tablet + phone) ---------- */
+.mmt-tabbar{display:none;position:fixed;left:0;right:0;bottom:0;z-index:110;background:rgba(10,14,22,0.94);backdrop-filter:saturate(140%) blur(16px);-webkit-backdrop-filter:saturate(140%) blur(16px);border-top:1px solid rgba(255,255,255,0.08);padding:4px 6px calc(4px + env(safe-area-inset-bottom));grid-template-columns:repeat(5,1fr);}
+.mmt-tabbar button{height:52px;border:0;background:none;color:var(--n-tx3);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 11px var(--n-sans);cursor:pointer;}
+body[data-mmt-nav="home"] .mmt-tabbar [data-v="home"],body[data-mmt-nav="browse"] .mmt-tabbar [data-v="browse"],body[data-mmt-nav="top10"] .mmt-tabbar [data-v="top10"],
+body[data-mmt-nav="songs"] .mmt-tabbar [data-v="songs"],body[data-mmt-nav="games"] .mmt-tabbar [data-v="games"]{color:var(--n-gold);}
+
+/* ---------- Home ---------- */
+.mmt-home{padding:clamp(18px,3vw,32px) 0 8px;}
+.mmt-issue{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;border-bottom:1px solid rgba(255,255,255,0.14);padding-bottom:10px;margin-bottom:20px;font:700 12px var(--n-sans);letter-spacing:.14em;text-transform:uppercase;color:var(--n-tx2);}
+.mmt-feat{all:unset;box-sizing:border-box;cursor:pointer;position:relative;border-radius:24px;overflow:hidden;background:var(--n-s1);display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));isolation:isolate;width:100%;transition:box-shadow .3s var(--n-ease);}
+.mmt-feat:hover{box-shadow:0 20px 50px rgba(0,0,0,0.45);}
+.mmt-feat:focus-visible{outline:2px solid var(--n-gold);outline-offset:3px;}
+.mmt-feat-bg{position:absolute;inset:-60px;width:calc(100% + 120px);height:calc(100% + 120px);object-fit:cover;filter:blur(50px) saturate(1.4);opacity:.55;z-index:-1;}
+.mmt-feat-pwrap{padding:clamp(18px,3vw,32px);display:flex;justify-content:center;align-items:center;}
+.mmt-feat-poster{display:block;width:min(100%,360px);aspect-ratio:2/3;border-radius:16px;overflow:hidden;box-shadow:0 30px 60px rgba(0,0,0,0.5);position:relative;background:var(--n-s4);}
+.mmt-feat-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+.mmt-feat-poster .card-new-ribbon{top:22px;left:-44px;font-size:12px;}
+.mmt-feat-body{padding:clamp(20px,4vw,52px) clamp(20px,4vw,52px) clamp(24px,4vw,52px) clamp(20px,2vw,16px);display:flex;flex-direction:column;justify-content:center;gap:16px;min-width:0;}
+.mmt-kicker{font:700 12px var(--n-sans);letter-spacing:.14em;text-transform:uppercase;color:#FFB020;}
+.mmt-feat-title{font:400 clamp(40px,6vw,84px)/0.95 var(--n-serif);letter-spacing:-0.03em;text-wrap:balance;color:var(--n-tx);}
+.mmt-feat-by{font-size:15px;color:var(--n-tx2);}
+.mmt-feat-tk{font:italic 400 clamp(19px,2.2vw,25px)/1.35 var(--n-serif);color:var(--n-tx);max-width:560px;text-wrap:pretty;}
+.mmt-feat-score{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-top:4px;}
+.mmt-feat-score>b{font:400 64px/0.9 var(--n-serif);}
+.mmt-feat-score>span{display:flex;flex-direction:column;gap:3px;}
+.mmt-feat-score strong{font-weight:800;font-size:17px;white-space:nowrap;}
+.mmt-feat-score strong small,.mmt-key-n small,.mmt-spanel-t b small{font-size:13px;letter-spacing:-1px;margin-right:6px;}
+.mmt-feat-score i{font-size:14px;color:var(--n-tx2);white-space:nowrap;}
+.mmt-feat-cta{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+.mmt-btn-gold{height:46px;display:inline-flex;align-items:center;padding:0 20px;border-radius:16px;background:var(--n-gold);color:var(--n-on-gold);font:700 15px var(--n-sans);}
+.mmt-feat:hover .mmt-btn-gold{background:var(--n-gold-h);}
+.mmt-feat-plat{font-size:14px;color:var(--n-tx2);}.mmt-feat-plat b{color:var(--n-tx);}
+.mmt-tags{display:flex;flex-wrap:wrap;gap:6px;}
+.mmt-tag{height:26px;display:inline-flex;align-items:center;padding:0 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.2);font:600 12px var(--n-sans);color:var(--n-body);white-space:nowrap;}
+.mmt-tag-ns{background:#1DD3B0;border-color:#1DD3B0;color:#04241d;font-weight:800;}
+.mmt-tag-cs{background:#FFB020;border-color:#FFB020;color:#3d2a06;font-weight:800;}
+.mmt-tag-th{background:rgba(229,32,32,0.92);border-color:transparent;color:#fff;font-weight:800;}
+.mmt-sec{margin:44px 0;animation:mmIn .6s var(--n-ease) .08s both;}
+.mmt-sechead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-top:1px solid var(--n-gold);padding-top:10px;margin-bottom:16px;}
+.mmt-link{background:none;border:0;color:var(--n-tx2);font:600 14px var(--n-sans);cursor:pointer;white-space:nowrap;padding:0;}
+.mmt-link:hover{color:var(--n-tx);}
+.mmt-hint{font-size:14px;color:var(--n-tx2);}
+.mmt-picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:0 32px;}
+.mmt-pick{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:18px;padding:18px 0;border-bottom:1px solid var(--n-l10);animation:mmCard .55s var(--n-ease) both;transition:opacity .2s;}
+.mmt-pick:hover{opacity:.85;}
+.mmt-pick-poster{width:110px;flex:none;aspect-ratio:2/3;border-radius:6px;overflow:hidden;background:var(--n-s4);position:relative;}
+.mmt-pick-poster img,.mmt-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;}
+.mmt-pick-body{display:flex;flex-direction:column;gap:7px;min-width:0;}
+.mmt-pick-title{font:400 24px/1.05 var(--n-serif);letter-spacing:-0.01em;color:var(--n-tx);}
+.mmt-pick-tk{font-size:15px;line-height:1.45;color:var(--n-body);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
+.mmt-pick-foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:2px;}
+.mmt-pick-foot i{font-size:13px;color:var(--n-tx2);}
+.mmt-key{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(190px,1fr);overflow-x:auto;border:1px solid var(--n-l10);border-radius:18px;}
+.mmt-key button{text-align:left;cursor:pointer;background:transparent;border:0;border-right:1px solid var(--n-l10);border-top:4px solid var(--t);padding:16px;display:flex;flex-direction:column;gap:6px;color:var(--n-tx);}
+.mmt-key button:last-child{border-right:0;}
+.mmt-key button:hover{background:var(--n-s1);}
+.mmt-key-r{font:400 26px var(--n-serif);color:var(--t);}
+.mmt-key-n{display:flex;align-items:center;font-weight:700;font-size:15px;white-space:nowrap;}
+.mmt-key-m{font-size:13px;font-style:italic;color:var(--n-tx2);}
+.mmt-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr));gap:40px;}
+.mmt-two>div{min-width:0;}
+.mmt-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;margin-bottom:6px;scrollbar-width:none;}
+.mmt-tabs::-webkit-scrollbar{display:none;}
+.mmt-tabs button{flex:none;height:34px;padding:0 13px;border-radius:999px;border:1px solid var(--n-l12);background:transparent;color:var(--n-tx2);font:700 13px var(--n-sans);cursor:pointer;}
+.mmt-tabs button:hover{color:var(--n-tx);}
+.mmt-tabs button.on{background:var(--n-tx);border-color:var(--n-tx);color:var(--n-bg);}
+.mmt-toprow,.mmt-nsrow{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;align-items:center;gap:14px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,0.08);animation:mmIn .45s var(--n-ease) both;transition:opacity .2s,background-color .2s;}
+.mmt-toprow:hover,.mmt-nsrow:hover{opacity:.8;}
+.mmt-rank{width:40px;flex:none;font:400 30px var(--n-serif);color:var(--n-ghost);text-align:right;}
+.mmt-thumb{width:38px;flex:none;aspect-ratio:2/3;border-radius:4px;overflow:hidden;background:var(--n-sel);position:relative;}
+.mmt-thumb-l{width:62px;border-radius:5px;}
+.mmt-rowtext{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;}
+.mmt-rowtext>b{font-weight:700;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.mmt-rowtext>span{font-size:13px;color:var(--n-tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.mmt-rowtext em{font-style:normal;font-weight:700;color:#1DD3B0;}
+.mmt-rowtext em.mmt-em-th{color:#ff6b6b;}
+.mmt-nsrow{align-items:flex-start;padding:12px 0;}
+.mmt-nsrow .mmt-rowtext{gap:4px;}
+.mmt-nsrow-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;}
+.mmt-nsrow-top b{font-weight:800;font-size:16px;}
+.mmt-rowtext>.mmt-clamp2{white-space:normal;font-size:14px;line-height:1.4;color:var(--n-body);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.mmt-langs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border-left:1px solid var(--n-l10);}
+.mmt-langs button{text-align:left;background:transparent;border:0;border-right:1px solid var(--n-l10);padding:10px 16px;color:var(--n-tx);cursor:pointer;display:flex;flex-direction:column;gap:2px;}
+.mmt-langs button:hover{background:var(--n-s1);}
+.mmt-langs b{font:400 22px var(--n-serif);}
+.mmt-langs span{font-size:13px;color:var(--n-tx2);}
+.mmt-promos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;margin-bottom:48px;animation:mmIn .6s var(--n-ease) .2s both;}
+.mmt-promos button{text-align:left;cursor:pointer;background:none;border:0;border-top:3px solid var(--c);padding:16px 0;display:flex;flex-direction:column;gap:6px;color:var(--n-tx);}
+.mmt-promos button:hover{opacity:.8;}
+.mmt-promos .mmt-eyebrow{font-size:12px;color:var(--c);}
+.mmt-promos b{font:400 26px var(--n-serif);letter-spacing:-0.01em;}
+.mmt-promos span:last-child{color:var(--n-tx2);font-size:15px;line-height:1.5;}
+
+/* score pill (cards, rows, picks) */
+.card-score{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:6px;font:800 14px var(--n-sans);white-space:nowrap;}
+.card-score small{font-size:11px;letter-spacing:-1px;}
+.tier-vera{background:rgba(16,217,106,0.16);color:#10D96A;}
+.tier-semma{background:rgba(91,168,255,0.18);color:#5BA8FF;}
+.tier-paakkalam{background:rgba(124,92,252,0.24);color:#8F74FF;}
+.tier-parava{background:rgba(255,176,32,0.18);color:#FFB020;}
+.tier-mokkai{background:rgba(255,92,122,0.18);color:#FF5C7A;}
+
+/* ---------- Top 10 view ---------- */
+.mmt-top10view{padding:24px 0 48px;max-width:860px;}
+.mmt-top10view>*+*{margin-top:16px;}
+.mmt-top10view .mmt-tabs button{height:38px;padding:0 16px;font-size:14px;}
+.mmt-toplist-box{border-radius:14px;overflow:hidden;border:1px solid var(--n-l07);}
+.mmt-toplist-box .mmt-toprow{padding:10px 16px;background:var(--n-s1);border-bottom:1px solid rgba(255,255,255,0.05);}
+.mmt-toplist-box .mmt-toprow:hover{opacity:1;background:var(--n-s4);}
+.mmt-toplist-box .mmt-rank{width:34px;text-align:center;font-size:26px;color:var(--n-tx3);}
+.mmt-toplist-box .mmt-thumb{width:46px;border-radius:5px;}
+.mmt-toplist-box .card-score{font-size:15px;}
+
+/* ---------- Browse ---------- */
+.mmt-browse{padding:24px 0 48px;}
+.mmt-pagehead{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;margin-bottom:14px;}
+.mmt-count{color:var(--n-tx2);font-size:14px;}
+.filters.mmt-filters{display:flex;flex-direction:column;flex-wrap:nowrap;min-width:0;align-items:stretch;gap:14px;padding:0;background:none;border:0;margin:0 0 14px;position:static;}
+.mmt-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;}
+.mmt-chips::-webkit-scrollbar{display:none;}
+.mmt-filters .ctrl-btn{flex:none;height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--n-l12);background:transparent;color:var(--n-tx2);font:600 14px var(--n-sans);display:inline-flex;align-items:center;gap:7px;white-space:nowrap;transform:none;box-shadow:none;animation:none;}
+.mmt-filters .ctrl-btn:hover{color:var(--n-tx);border-color:var(--n-l16);transform:none;}
+.mmt-filters .ctrl-btn.active{background:var(--n-tx);border-color:var(--n-tx);color:var(--n-bg);}
+.mmt-dot{width:8px;height:8px;border-radius:99px;flex:none;}
+.mmt-chip-n,.mmt-filters .new-stream-count,.mmt-filters .mm-filter-btn span span{font:700 12px var(--n-sans);color:var(--n-tx3);background:none;padding:0;margin:0;min-width:0;height:auto;box-shadow:none;animation:none;}
+.mmt-filters .ctrl-btn.active .mmt-chip-n,.mmt-filters .ctrl-btn.active .new-stream-count{color:rgba(8,11,18,0.6);}
+.mmt-selects{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+.mmt-selects .select-wrap{display:flex;align-items:center;gap:4px;height:38px;padding:0 4px 0 12px;border-radius:9px;background:var(--n-s1);border:1px solid rgba(255,255,255,0.09);}
+.mmt-selects .select-icon,.mmt-selects .sort-by-label{position:static;font:700 11px var(--n-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--n-tx3);white-space:nowrap;}
+.mmt-selects .sort-select{height:34px;padding:0 26px 0 6px;border:0;border-radius:6px;background-color:transparent;background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M6 9l6 6 6-6' fill='none' stroke='%23A3ABBC' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E");background-size:14px;background-position:right 6px center;background-repeat:no-repeat;color:var(--n-tx);font:600 14px var(--n-sans);box-shadow:none;}
+.mmt-selects .select-wrap .sort-select{position:static!important;inset:auto!important;color:var(--n-tx)!important;padding:0 26px 0 6px!important;border:0!important;background-color:transparent!important;background-position:right 6px center!important;background-size:14px!important;}
+.mmt-selects .select-wrap{border:1px solid rgba(255,255,255,0.09)!important;padding:0 4px 0 12px!important;border-radius:9px!important;background:var(--n-s1)!important;}
+.mmt-selects .sort-select:focus{box-shadow:none;outline:1px solid rgba(233,180,76,0.5);}
+.mmt-selects .view-toggle{margin-left:auto;display:flex;gap:0;background:var(--n-s1);border:1px solid rgba(255,255,255,0.09);border-radius:9px;padding:3px;}
+.mmt-selects .view-btn{width:auto;height:30px;padding:0 12px;border-radius:6px;color:var(--n-tx2);}
+.mmt-selects .view-btn.active{background:var(--n-sel);color:var(--n-tx);}
+.mmt-browse .grid-wrap{padding:0;}
+.mmt-browse .grid-header{display:block;margin:0 0 14px;}
+.mmt-browse .grid-header .section-title{display:none;}
+.mmt-browse .score-legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 4px;padding:8px 10px;border-radius:16px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);}
+.mmt-browse .legend-intro{font:800 11px var(--n-sans);letter-spacing:.08em;text-transform:uppercase;color:#FFB020;margin-right:6px;white-space:nowrap;}
+.mmt-browse .legend-item{display:inline-flex;align-items:center;gap:5px;height:30px;padding:0 9px;border-radius:6px;border:1px solid var(--n-l10);background:transparent;color:var(--n-tx);font:700 13px var(--n-sans);cursor:pointer;white-space:nowrap;outline:0;}
+.mmt-browse .legend-item b{color:var(--t);font-weight:800;}
+.mmt-legname{font-weight:500;color:var(--n-body);}
+.mmt-browse .legend-item small{font-size:11px;letter-spacing:-1px;color:var(--t);}
+.mmt-browse .legend-item:hover{background:rgba(255,255,255,0.06);}
+.mmt-browse .legend-active{border-color:var(--t);background:color-mix(in srgb,var(--t) 18%,transparent);outline:0;}
+.mmt-browse .legend-clear{display:none!important;}
+.mmt-reset{margin-left:auto;height:30px;padding:0 10px;border-radius:6px;border:0;background:transparent;color:var(--n-gold);font:700 13px var(--n-sans);cursor:pointer;}
+.mmt-reset:hover{color:#f3c86a;}
+.mmt-more{display:flex;justify-content:center;}
+.mmt-morebtn{margin-top:22px;height:44px;padding:0 22px;border-radius:999px;border:1px solid var(--n-l16);background:var(--n-s1);color:var(--n-tx);font:600 15px var(--n-sans);cursor:pointer;}
+.mmt-morebtn:hover{background:var(--n-s4);}
+
+/* Ask panel inside Browse */
+.mmt-browse .ask-panel{max-width:none;border-radius:16px;background:var(--n-s1);border:1px solid rgba(233,180,76,0.45);padding:clamp(16px,3vw,26px);margin:0 0 18px;animation:mmIn .5s var(--n-ease) both;}
+.mmt-browse .ask-head{color:var(--n-gold);font-size:13px;}
+.mmt-browse .ask-q{font-size:clamp(19px,3vw,24px);font-weight:700;color:var(--n-tx);}
+.mmt-browse .ask-intro,.mmt-browse .ask-thinking{color:var(--n-tx2);font-size:15px;}
+.mmt-browse .ask-clear{background:transparent;color:var(--n-tx);border:1px solid var(--n-l16);box-shadow:none;border-radius:999px;font:600 14px var(--n-sans);height:34px;padding:0 14px;}
+.mmt-browse .ask-clear:hover{background:var(--n-s4);}
+.mmt-browse .ask-pick{background:var(--n-s4);border:0;border-radius:18px;padding:12px;gap:14px;}
+.mmt-browse .ask-pick:hover{background:var(--n-hover);}
+.mmt-browse .ask-pick img,.mmt-browse .ask-pick .ask-noposter{width:68px;height:102px;border-radius:6px;}
+.mmt-browse .ask-pick-title{font-weight:700;font-size:17px;color:var(--n-tx);}
+.mmt-browse .ask-pick-meta{color:var(--n-tx2);font-size:13px;}
+.mmt-browse .ask-why{color:var(--n-body);font-size:15px;}
+.mmt-browse .ask-more{background:transparent;border:1px solid var(--n-l16);border-radius:999px;color:var(--n-tx);font:600 14px var(--n-sans);box-shadow:none;width:auto;display:inline-block;padding:0 16px;height:38px;}
+.mmt-browse .ask-foot{color:var(--n-tx3);}
+
+/* cards */
+.movies-grid{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:14px 12px;padding-top:4px;}
+.movies-grid .card{display:flex;flex-direction:column;min-width:0;background:transparent;border:0;border-radius:0;overflow:visible;box-shadow:none;animation:mmCard .55s var(--n-ease) both;transition:transform .3s var(--n-ease);}
+.movies-grid .card:hover{transform:translateY(-4px);border-color:transparent;box-shadow:none;}
+.movies-grid .card:hover .card-poster{transform:none;}
+.card-poster-wrap{position:relative;aspect-ratio:2/3;overflow:hidden;background:var(--n-s4);border-radius:14px;}
+.card-poster{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;object-fit:cover;object-position:top center;background:var(--n-s4);}
+.card-poster-placeholder{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;display:flex;align-items:center;justify-content:center;padding:12px;text-align:center;font:800 15px var(--n-sans);color:var(--n-ghost);background:var(--n-s4);}
+.card-new-ribbon{top:18px;left:-46px;width:180px;font:800 11px var(--n-sans);padding:5px 0;background:#1DD3B0;color:#04241d;}
+.card-coming-ribbon{background:#FFB020;color:#3d2a06;}
+.card-theater-badge{bottom:8px;right:8px;background:rgba(229,32,32,0.92);font:800 11px var(--n-sans);padding:4px 10px;border-radius:18px;}
+.card-ott-badge{background:rgba(8,11,18,0.88);color:#9be8d6;border:1px solid #1DD3B0;font:800 11px var(--n-sans);border-radius:999px;}
+.movies-grid .card-body{padding:10px 0;display:flex;flex-direction:column;gap:3px;flex:1;min-width:0;border-bottom:1px solid var(--n-l10);}
+.card-info{min-width:0;}
+.card-title{font:700 15px var(--n-sans);color:var(--n-tx);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.card-meta{font-size:13px;line-height:1.35;color:var(--n-tx2);margin:3px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.mmt-card-foot{margin-top:auto;padding-top:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.mmt-card-plat{font-size:12px;font-weight:700;color:var(--n-tx3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.mm-mark{background:rgba(233,180,76,0.95);color:var(--n-on-gold);}
+/* list view */
+.movies-grid.list-view{display:flex;flex-direction:column;gap:0;border-radius:18px;border:1px solid var(--n-l07);overflow:hidden;margin-top:4px;}
+.movies-grid.list-view .card{flex-direction:row;align-items:center;gap:14px;padding:10px 14px;background:var(--n-s1);border-bottom:1px solid rgba(255,255,255,0.05);border-radius:0;animation:mmIn .4s var(--n-ease) both;}
+.movies-grid.list-view .card:hover{transform:none;background:var(--n-s4);}
+.movies-grid.list-view .card-poster-wrap{width:44px;flex:none;border-radius:5px;}
+.movies-grid.list-view .card-poster,.movies-grid.list-view .card-poster-placeholder{width:100%;height:100%;border-radius:0;font-size:0;}
+.movies-grid.list-view .card-new-ribbon,.movies-grid.list-view .card-theater-badge,.movies-grid.list-view .card-ott-badge,.movies-grid.list-view .mm-mark{display:none;}
+.movies-grid.list-view .card-body{flex:1;flex-direction:row;align-items:center;justify-content:space-between;gap:12px;padding:0;border:0;}
+.movies-grid.list-view .card-title{font-size:16px;white-space:nowrap;}
+.movies-grid.list-view .card-meta{-webkit-line-clamp:1;}
+.movies-grid.list-view .mmt-card-foot{margin:0;padding:0;flex-wrap:nowrap;flex:none;}
+.movies-grid.list-view .mmt-card-plat{display:none;}
+.empty{grid-column:1/-1;padding:48px 0;text-align:center;color:var(--n-tx2);}
+.empty-title{font:400 26px var(--n-serif);color:var(--n-tx);margin:6px 0;}
+.empty .btn-hero-ask{background:var(--n-gold);color:var(--n-on-gold);border:0;border-radius:16px;box-shadow:none;font:700 15px var(--n-sans);padding:12px 18px;}
+.spinner{border-top-color:var(--n-gold);}
+
+/* ---------- popups (shared) ---------- */
+.modal-overlay{background:rgba(0,0,0,0.7);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
+.modal-overlay.open{animation:mmFade .25s ease both;}
+.modal-close{width:38px;height:38px;border-radius:999px;border:0;background:rgba(255,255,255,0.09);color:var(--n-tx);font-size:15px;}
+.modal-close:hover{background:rgba(255,255,255,0.16);}
+
+/* review popup */
+#detailModal .modal{width:100%;max-width:900px;max-height:calc(100vh - 2rem);background:var(--n-modal);border:1px solid rgba(255,255,255,0.08);border-radius:18px;display:flex;flex-direction:column;overflow:hidden;transform:none;box-shadow:0 30px 80px rgba(0,0,0,0.6);}
+#detailModal.open .modal{animation:mmUp .45s var(--n-ease) both;}
+#detailModal .modal-scroll-region{display:block;flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
+.mmt-mtop{position:relative;padding:clamp(18px,3vw,30px);padding-top:calc(clamp(18px,3vw,30px) + env(safe-area-inset-top));display:flex;flex-wrap:wrap;gap:22px;}
+.mmt-mclose{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:3;}
+.mmt-mposter{width:220px;flex:none;aspect-ratio:2/3;border-radius:16px;overflow:hidden;background:var(--n-sel);position:relative;}
+.mmt-mposter-t{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:12px;text-align:center;font:800 16px var(--n-sans);color:var(--n-ghost);}
+.mmt-mposter img.modal-poster{position:absolute;inset:0;width:100%;height:100%;max-height:none;object-fit:cover;border-radius:0;background:none;}
+.mmt-mposter .card-new-ribbon{top:22px;left:-44px;font-size:12px;}
+.mmt-minfo{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:14px;}
+.mmt-minfo .modal-title{margin:0;padding-right:44px;font:400 clamp(28px,4.5vw,44px)/1.02 var(--n-serif);letter-spacing:-0.02em;color:var(--n-tx);}
+.mmt-minfo .modal-meta{margin:0;font-size:15px;line-height:1.5;color:var(--n-tx2);}
+.mmt-minfo .meta-language,.mmt-minfo .meta-genre{color:inherit;background:none;padding:0;border:0;font:inherit;}
+.mmt-spanel{align-self:flex-start;display:flex;align-items:stretch;padding:0;border-radius:18px;border:1px solid var(--t);background:var(--tb);color:var(--n-tx);cursor:pointer;overflow:hidden;text-align:left;}
+.mmt-spanel:hover{filter:brightness(1.12);}
+.mmt-spanel-n{display:flex;align-items:baseline;gap:3px;padding:10px 14px;color:var(--t);}
+.mmt-spanel-n b{font:400 34px/1 var(--n-serif);}
+.mmt-spanel-n small{font:700 12px var(--n-sans);opacity:.85;}
+.mmt-spanel-t{display:flex;flex-direction:column;justify-content:center;gap:2px;padding:8px 14px 8px 4px;}
+.mmt-spanel-t b{font-weight:800;font-size:16px;white-space:nowrap;}
+.mmt-spanel-t i{font-size:13px;color:var(--n-tx2);}
+.mmt-mcs{align-self:flex-start;font:800 15px var(--n-sans);padding:8px 14px;border-radius:16px;background:rgba(255,176,32,0.22);color:#FFB020;}
+.mmt-mtk{margin:0;font:italic 400 clamp(18px,2.4vw,22px)/1.4 var(--n-serif);color:var(--n-tx);text-wrap:pretty;}
+.mmt-minfo .mm-actions{margin:0;}
+.mmt-minfo .mm-btn{height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--n-l16);background:transparent;font:600 14px var(--n-sans);}
+.mmt-minfo .mm-btn.on{background:var(--n-gold);border-color:var(--n-gold);color:var(--n-on-gold);}
+.mmt-minfo .mm-btn-alert.on{background:#8F74FF;border-color:#8F74FF;color:#fff;}
+#detailModal .modal-body{padding:0 clamp(18px,3vw,30px) 28px;display:flex;flex-direction:column;gap:26px;}
+#detailModal .modal-body>*{margin:0;}
+#detailModal .modal-section,#detailModal .meta-grid,#detailModal .score-breakdown{margin:0;}
+#detailModal .modal-section-label,#detailModal .breakdown-title,#detailModal .meta-block-label{font:800 12px var(--n-sans);letter-spacing:.1em;text-transform:uppercase;color:var(--n-tx);margin:0 0 8px;}
+#detailModal .modal-section-value{font-size:17px;line-height:1.65;color:var(--n-body);}
+#detailModal .meta-block-value{font-size:15px;color:var(--n-body);}
+.mmt-mline{font-size:14px;margin:0;}.mmt-mline-th b{color:#ff6b6b;}
+.mmt-watch{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:18px;background:var(--n-s3);}
+.mmt-watch-head{display:flex;justify-content:space-between;align-items:center;gap:10px;}
+.mmt-watch-head .modal-section-label{margin:0!important;}
+.mmt-seg{display:flex;background:var(--n-bg);border-radius:7px;padding:2px;}
+.mmt-seg button{height:26px;padding:0 10px;border-radius:5px;border:0;background:transparent;color:var(--n-tx2);font:600 12px var(--n-sans);cursor:pointer;}
+.mmt-seg button.on{background:var(--n-sel);color:var(--n-tx);}
+.mmt-watch .ott-wrap{display:flex;flex-wrap:wrap;gap:8px;margin:0;}
+.mmt-plat{display:inline-flex;align-items:center;gap:2px;background:var(--n-bg);border-radius:10px;padding:3px;}
+.mmt-watch .ott-btn{height:34px;display:inline-flex;align-items:center;padding:0 12px;border-radius:8px;background:var(--ott-color);font:800 13px var(--n-sans);text-decoration:none;box-shadow:none;border:0;margin:0;}
+.mmt-seeall{height:34px;padding:0 10px;border:0;background:transparent;color:var(--n-tx2);font:600 12px var(--n-sans);cursor:pointer;white-space:nowrap;}
+.mmt-seeall:hover{color:var(--n-gold);}
+.mmt-watch .ott-note{font-size:14px;line-height:1.5;color:var(--n-tx2);margin:0;}
+.mmt-watch .ott-note a,.mmt-watch a[style*="FFB020"]{color:var(--n-tx)!important;text-decoration:underline;text-decoration-color:rgba(233,180,76,0.6);text-underline-offset:3px;}
+.mmt-watch .ott-expected{margin:0;}
+.cast-photo-img{border-radius:999px;}
+.score-breakdown{display:flex;flex-direction:column;gap:10px;}
+.breakdown-row{display:grid;grid-template-columns:minmax(120px,190px) 1fr 32px;align-items:center;gap:12px;margin:0;}
+.breakdown-label{width:auto;font-size:14px;color:var(--n-tx2);}
+.breakdown-bar-wrap{height:6px;border-radius:6px;background:var(--n-sel);}
+.breakdown-bar{border-radius:6px;}
+.breakdown-score{width:auto;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;}
+.mmt-barkey{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--n-tx3);padding-top:2px;}
+.mmt-barkey span{display:inline-flex;align-items:center;gap:5px;}
+.mmt-barkey i{width:8px;height:8px;border-radius:2px;}
+#detailModal .modal-actions{position:static;margin:0;flex:none;display:flex;gap:8px;padding:12px clamp(18px,3vw,30px) calc(12px + env(safe-area-inset-bottom));background:var(--n-modal);border-top:1px solid var(--n-l07);}
+#detailModal .modal-btn{height:46px;padding:0 18px;border-radius:14px;font:700 15px var(--n-sans);white-space:nowrap;flex:1 1 0;min-width:0;}
+#detailModal .modal-btn-share{background:var(--n-gold);color:var(--n-on-gold);border:0;}
+#detailModal .modal-btn-share:hover{background:var(--n-gold-h);color:var(--n-on-gold);}
+#detailModal .modal-btn-remind{background:transparent;color:var(--n-tx);border:1px solid var(--n-l16);}
+#detailModal .modal-btn-remind:hover{background:var(--n-s4);color:var(--n-tx);}
+#detailModal .modal-btn-secondary{background:var(--n-s4);color:var(--n-tx);border:1px solid var(--n-l10);}
+#detailModal .modal-btn-primary{background:transparent;color:var(--n-tx);border:1px solid var(--n-l16);border-radius:999px;align-self:flex-start;width:auto;height:42px;}
+#detailModal .shared-link-banner{margin:0;border-radius:0;background:rgba(233,180,76,0.14);color:var(--n-tx);border:0;border-bottom:1px solid rgba(233,180,76,0.35);}
+#detailModal .shared-link-cta{color:var(--n-gold);}
+
+/* Songs / Games / How we score as pages */
+#mmtPage{padding:24px 0 48px;}
+.modal-overlay.mmt-inview{position:static;inset:auto;z-index:auto;display:block;opacity:1;pointer-events:all;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:0;transition:none;animation:none;}
+.modal-overlay:not(.mmt-inview)#songsModal,.modal-overlay:not(.mmt-inview)#gamesModal,.modal-overlay:not(.mmt-inview)#aboutModal{display:none;}
+.mmt-inview .about-modal{max-width:860px;width:100%;margin:0;padding:0;background:none;border:0;border-radius:0;transform:none;box-shadow:none;max-height:none;overflow:visible;}
+.mmt-inview#aboutModal .about-modal{max-width:760px;}
+.mmt-inview#gamesModal .about-modal{max-width:780px;}
+.modal-overlay.mmt-inview{padding:0!important;}
+.mmt-inview .about-modal{margin:0!important;padding:0!important;}
+.mmt-inview .about-header{margin:0 0 16px;}
+.mmt-inview .about-header .modal-close{display:none;}
+.mmt-inview .about-title{margin:0;padding-top:12px;border-top:1px solid var(--n-gold);font:400 clamp(32px,4.6vw,52px)/1.05 var(--n-serif)!important;letter-spacing:-0.02em;color:var(--n-tx);flex:1;}
+.mmt-inview .about-title br{display:none;}
+.mmt-inview .about-title span{color:var(--n-tx);margin-left:.25em;}
+.about-modal p{color:var(--n-body);}
+.about-section-label{font:800 12px var(--n-sans);letter-spacing:.1em;color:var(--n-tx);border-bottom-color:var(--n-l07);}
+.about-note{background:var(--n-s1);border-left-color:var(--n-gold);}
+/* songs page */
+#songsModal #songSearchInput{height:46px;border-radius:16px;border:1px solid var(--n-l12);background:var(--n-s1);color:var(--n-tx);font:400 16px var(--n-sans);padding:0 14px;box-shadow:none;animation:none;}
+#songsModal #songSearchInput:focus{border-color:rgba(233,180,76,0.6);}
+#songsModal #songSearchInput::placeholder{color:var(--n-tx3);}
+.mmt-inview #songsListWrap{max-height:none!important;overflow:visible!important;display:flex;flex-direction:column;gap:8px;}
+.song-card{gap:14px;padding:12px;border-radius:18px;background:var(--n-s1);border:1px solid rgba(255,255,255,0.06);transition:border-color .3s var(--n-ease),transform .3s var(--n-ease),box-shadow .3s var(--n-ease);}
+.song-card:hover{border-color:rgba(255,255,255,0.24);transform:translateY(-3px);box-shadow:0 12px 28px rgba(0,0,0,0.4);}
+.song-poster{width:52px;height:52px;border-radius:6px;background:var(--n-sel);}
+.song-title{font-size:16px;color:var(--n-tx);}
+.song-singers{font-size:13px;color:var(--n-tx2);}
+.song-why{font-size:14px;color:var(--n-body);}
+.song-score{color:#5BA8FF;font-weight:800;}
+/* games page */
+.gm-game{background:var(--n-s1)!important;border:1px solid var(--n-l07);border-radius:14px;padding:20px;}
+.gm-game:hover{border-color:var(--n-l16);}
+.gm-game b{font:400 20px var(--n-serif);color:var(--n-tx);}
+.gm-game span{color:var(--n-tx2);font-size:15px;}
+.gm-game i{background:transparent;color:var(--n-tx3);font:700 11px var(--n-sans);letter-spacing:.08em;text-transform:uppercase;padding:0;}
+.gm-label{color:var(--n-tx3);font:700 11px var(--n-sans);letter-spacing:.08em;}
+.gm-chip{height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--n-l12);background:transparent;color:var(--n-tx2);font:600 14px var(--n-sans);}
+.gm-chip.on{background:var(--n-tx);border-color:var(--n-tx);color:var(--n-bg);}
+.gm-start{background:var(--n-gold);color:var(--n-on-gold);border-radius:16px;font:700 16px var(--n-sans);height:48px;padding:0;}
+.gm-back{color:var(--n-gold);}
+.gm-title{font:400 26px var(--n-serif);}
+.gm-card,.gm-handover{background:var(--n-s1);border:1px solid rgba(255,255,255,0.09);border-radius:16px;}
+.gm-card-t{font:400 clamp(28px,5vw,42px)/1.05 var(--n-serif);letter-spacing:-0.02em;}
+.gm-timer{font:400 clamp(48px,10vw,76px) var(--n-serif);color:var(--n-tx);}
+.gm-timer.low{color:#FF5C7A;}
+.gm-ok{background:#10D96A;color:#04241d;border-radius:16px;}
+.gm-skip{background:var(--n-s4);border:1px solid var(--n-l12);border-radius:16px;}
+.gm-pc{background:var(--n-s1);border:1px solid var(--n-l07);border-radius:18px;}
+.gm-scorebar .on{color:var(--n-gold);}
+
+/* other popups */
+.about-modal,.add-modal{background:var(--n-modal);border:1px solid rgba(255,255,255,0.08);border-radius:18px;}
+.modal-overlay.open .about-modal,.modal-overlay.open .add-modal{animation:mmUp .45s var(--n-ease) both;}
+.about-title{font-family:var(--n-serif);font-weight:400;}
+.about-title span{color:var(--n-gold);}
+.add-title{font:400 28px var(--n-serif);}
+.btn-primary,.add-modal .btn-primary{background:var(--n-gold);color:var(--n-on-gold);}
+.simple-toast{background:#EEF1F7;color:#080B12;border:0;border-radius:999px;font:700 14px var(--n-sans);padding:12px 20px;box-shadow:0 12px 30px rgba(0,0,0,0.45);}
+.simple-toast.show{animation:mmToast .35s var(--n-ease) both;}
+
+/* footer */
+footer.mmt-footer{text-align:left;padding:0;border-top:1px solid var(--n-l07);margin-top:8px;font-size:13px;color:var(--n-tx3);}
+.mmt-footer-in{max-width:var(--n-max);margin:0 auto;padding:28px var(--n-pad) 36px;display:flex;flex-direction:column;gap:10px;line-height:1.6;}
+.mmt-footer-links{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--n-tx2);}
+.mmt-footer-links b{font-weight:900;text-transform:uppercase;color:var(--n-tx);letter-spacing:.04em;}
+.mmt-footer a{color:var(--n-tx2);text-decoration:underline;text-decoration-color:rgba(243,238,230,0.35);text-underline-offset:3px;}
+.mmt-footer a:hover{color:#fff;text-decoration-color:var(--n-gold);}
+.mmt-footer p{margin:0;}
+
+/* banners */
+.tribute-banner{background:var(--n-s3);border-bottom:1px solid var(--n-l10);color:var(--n-body);}
+.mm-offline{background:#2a2108;color:#FFE27A;}
+
+
+.mmt-tagdemo{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;}
+.mmt-tagdemo span{font:800 12px var(--n-sans);padding:5px 10px;border-radius:4px;}
+.mmt-tagdemo-ns{background:#1DD3B0;color:#04241d;}.mmt-tagdemo-cs{background:#FFB020;color:#3d2a06;}.mmt-tagdemo-th{background:rgba(229,32,32,0.92);color:#fff;border-radius:18px!important;}
+/* Add to Home Screen sheet */
+.install-sheet-backdrop{background:rgba(0,0,0,0.7);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
+.install-sheet{background:var(--n-modal);border-top:1px solid rgba(255,255,255,0.08);border-radius:24px 24px 0 0;animation:mmSheet .45s var(--n-ease) both;}
+.install-sheet-handle{background:var(--n-handle);opacity:1;}
+.install-sheet-close{background:rgba(255,255,255,0.09);color:var(--n-tx);border-radius:999px;}
+.install-sheet-title{font:400 20px/1.2 var(--n-serif);color:var(--n-tx);}
+.install-sheet-sub{color:var(--n-tx2);font-size:13px;}
+.install-sheet-step{color:var(--n-body);font-size:15px;}
+.install-sheet-step-num{background:rgba(233,180,76,0.16);color:var(--n-gold);}
+.install-sheet-cta{background:var(--n-gold)!important;color:var(--n-on-gold)!important;border-radius:16px!important;font:700 16px var(--n-sans)!important;box-shadow:none!important;}
+/* ---------- breakpoints ---------- */
+.mmt-desktop-only{display:none!important;}
+@media (min-width:1100px){
+  .mmt-desktop-only{display:inline-flex!important;}
+  body.mmt-app .mmt-mast-right .mmt-app-only{display:none!important;}
+}
+@media (max-width:1099px){
+  .mmt-nav{display:none;}
+  .mmt-header .search-wrap-outer{max-width:none;margin:0;flex-basis:100%;}
+  .mmt-tabbar{display:grid;}
+  body{padding-bottom:calc(64px + env(safe-area-inset-bottom));}
+  .simple-toast{bottom:calc(84px + env(safe-area-inset-bottom));}
+}
+@media (max-width:699px){
+  .mmt-mast{padding-top:10px;padding-bottom:8px;gap:6px;}
+  .mmt-mast-left{visibility:hidden;}
+  .mmt-logo>span{font-size:22px;}
+  .mmt-logo img{width:32px;height:32px;border-radius:12px;}
+  .movies-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));}
+  .mmt-feat-title{font-size:clamp(36px,11vw,52px);}
+  .mmt-feat-score>b{font-size:52px;}
+  .mmt-pick-poster{width:88px;}
+  .mmt-pick-title{font-size:21px;}
+  .mmt-key{grid-auto-columns:minmax(160px,1fr);}
+  .mmt-selects .view-toggle{margin-left:0;}
+  .mmt-reset{margin-left:0;}
+  #detailModal{padding:0;}
+  #detailModal .modal{max-width:none;max-height:none;height:100%;border-radius:0;border:0;}
+  .mmt-mposter{width:132px;}
+  .mmt-minfo{flex-basis:100%;}
+  .breakdown-row{grid-template-columns:minmax(100px,130px) 1fr 28px;}
+  #detailModal .modal-btn{padding:0 12px;}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important;}}
 </style>
 </head>
 <body>
@@ -860,16 +1358,44 @@ footer span{color:var(--red);}
   <button class="install-sheet-cta" id="installSheetCta" style="display:none;" onclick="triggerNativeInstall()">Install App</button>
 </div>
 
-<header>
-  <div class="logo">Masala Meter<span><i class="logo-sub-full">Ratings · Indian Movie Recommendations</i><i class="logo-sub-short">Ratings · Indian Movies</i></span></div>
-  <div class="header-actions">
-    <button class="btn btn-howto" onclick="openHowTo()" aria-label="How to use this site" title="How to use this site">❓</button>
-    <button class="btn btn-songs" onclick="openSongs()">♪ Songs</button>
-    <button class="btn btn-games" onclick="openGames()">🎮 Games</button>
-    <button class="btn btn-about" onclick="openAbout()"><span class="about-long">About Masala Meter</span><span class="about-short">About</span></button>
+<header class="mmt-header">
+  <div class="mmt-mast">
+    <div class="mmt-mast-left">Indian cinema, scored out of 100</div>
+    <button class="mmt-logo" onclick="mmtGo('home')" aria-label="Masala Meter home">
+      <img src="icon-192.png" alt=""/><span>Masala<span class="mmt-gold"> Meter</span></span>
+    </button>
+    <div class="mmt-mast-right">
+      <button class="mmt-listbtn mmt-app-only" id="mmtListBtn" onclick="mmtGo('mylist')" aria-label="My List"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 21s-7.5-4.6-9.5-9.3C1.1 8.2 3.4 4.5 7 4.5c2 0 3.6 1.1 5 2.8 1.4-1.7 3-2.8 5-2.8 3.6 0 5.9 3.7 4.5 7.2C19.5 16.4 12 21 12 21z"/></svg><span id="mmtListCount">0</span></button>
+      <button class="mmt-round" onclick="openHowTo()" aria-label="How to use this site" title="How to use this site">?</button>
+      <button class="mmt-pill mmt-desktop-only" onclick="mmtGo('about')">How we score</button>
+    </div>
   </div>
+  <div class="mmt-row2"><div class="mmt-row2-in">
+    <nav class="mmt-nav" id="mmtNav">
+      <button data-v="home" onclick="mmtGo('home')">Home</button>
+      <button data-v="browse" onclick="mmtGo('browse')">Browse</button>
+      <button data-v="top10" onclick="mmtGo('top10')">Top 10</button>
+      <button data-v="songs" onclick="mmtGo('songs')">Songs</button>
+      <button data-v="games" onclick="mmtGo('games')">Games</button>
+      <button data-v="mylist" class="mmt-app-only" onclick="mmtGo('mylist')">My List</button>
+    </nav>
+    <div class="search-wrap-outer">
+  <div class="search-wrap search-wrap-below-filters">
+    <span class="mmt-search-spark" aria-hidden="true">✨</span>
+    <input class="search-input" type="text" placeholder="Search a film, star, director — or ask for a pick" id="searchInput" oninput="handleSearchInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();searchEnter();}" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" name="movie-search-field"/>
+    <div id="suggestions" class="suggestions"></div>
+    <button class="search-clear" id="searchClear" onclick="clearSearch()" title="Clear search" aria-label="Clear search">✕</button>
+    <button class="search-icon" id="searchGo" onclick="searchEnter();" title="Search" aria-label="Search"><span class="search-ask-label">✨ Ask</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg></button>
+  </div>
+</div>
+  </div></div>
 </header>
 
+<main class="mmt-main">
+<section id="mmtHome" class="mmt-view mmt-home" aria-label="Home"></section>
+<section id="mmtTop10" class="mmt-view mmt-top10view" aria-label="Top 10"></section>
+<section id="mmtPage" class="mmt-view mmt-pageview" aria-label="Page"></section>
+<div class="mmt-legacy">
 <div class="streaming-carousel-section top10-section" id="top10Section" style="display:none">
   <p class="streaming-carousel-label">🏆 Top 10 of <span id="top10Year"></span></p>
   <div class="streaming-carousel top10-row" id="top10Row"></div>
@@ -903,22 +1429,34 @@ footer span{color:var(--red);}
   <div class="stat stat-clickable" onclick="openAbout()"><div class="stat-num" id="avgScore">—</div><div class="stat-label">Avg Score</div></div>
 </div>
 
-<div class="filters" id="filtersBar">
-  <div class="filter-group filter-group-controls">
+</div><!-- /.mmt-legacy -->
+<section id="mmtBrowse" class="mmt-view mmt-browse" aria-label="Browse">
+<div class="mmt-pagehead"><h1 class="mmt-h1" id="mmtBrowseTitle">All films</h1><span class="mmt-count" id="mmtBrowseCount"></span></div>
+<div class="filters mmt-filters" id="filtersBar">
+  <div class="mmt-chips">
+  <button id="allMoviesBtn" class="ctrl-btn mmt-chip" onclick="showAllMoviesNewest()"><i class="mmt-dot" style="background:#7D869A"></i>All films<span id="mmtAllCount" class="mmt-chip-n"></span></button>
+  <button id="newStreamBtn" class="ctrl-btn mmt-chip" onclick="toggleNewStreaming(this)"><i class="mmt-dot" style="background:#1DD3B0"></i>New on streaming<span id="newStreamCount" class="mmt-chip-n"></span></button>
+  <button id="nowInTheatersBtn" class="ctrl-btn mmt-chip" onclick="toggleNowInTheaters(this)"><i class="mmt-dot" style="background:#E52020"></i>In theaters<span id="mmtTheatersCount" class="mmt-chip-n"></span></button>
+  <button id="newReleasesBtn" class="ctrl-btn mmt-chip" onclick="toggleNewReleases(this)"><i class="mmt-dot" style="background:#5BA8FF"></i>New releases<span id="newReleasesCount" class="mmt-chip-n"></span></button>
+  <button id="comingSoonBtn" class="ctrl-btn mmt-chip" onclick="toggleComingSoon(this)"><i class="mmt-dot" style="background:#FFB020"></i>Releasing soon<span id="comingSoonCount" class="mmt-chip-n"></span></button>
+  <button id="ottSoonBtn" class="ctrl-btn mmt-chip" onclick="toggleOttSoon(this)"><i class="mmt-dot" style="background:#9be8d6"></i>Coming to OTT<span id="ottSoonCount" class="mmt-chip-n"></span></button>
+  <button id="highRatedBtn" class="ctrl-btn mmt-chip" onclick="sortByHighestRated(this)"><i class="mmt-dot" style="background:#10D96A"></i>Highest rated<span id="mmtHighCount" class="mmt-chip-n"></span></button>
+  </div>
+  <div class="mmt-selects">
   <div class="select-wrap select-wrap-sort">
-    <span class="select-icon sort-by-label">SORT BY:</span>
+    <span class="select-icon sort-by-label">Sort</span>
     <select id="sortSelect" class="sort-select sort-select-labeled" onchange="onSortChange()">
-      <option value="streaming-since">📺 Newest to Stream</option>
-      <option value="year-new">Sort: Newest Released</option>
-      <option value="score-high">Sort: ★ Highest Rated</option>
-      <option value="recent">Sort: Recently Added</option>
-      <option value="year-old">Sort: Oldest Released</option>
-      <option value="score-low">Sort: Lowest Rated</option>
-      <option value="title">Sort: Title A–Z</option>
+      <option value="streaming-since">Newest to stream</option>
+      <option value="year-new">Newest</option>
+      <option value="score-high">Highest score</option>
+      <option value="recent">Recently added</option>
+      <option value="year-old">Oldest</option>
+      <option value="score-low">Lowest score</option>
+      <option value="title">A–Z</option>
     </select>
   </div>
   <div class="select-wrap select-wrap-lang">
-    <span class="select-icon sort-by-label">Languages</span>
+    <span class="select-icon sort-by-label">Language</span>
     <select id="langSelect" class="sort-select sort-select-labeled" onchange="onFilterSelect()">
       <option value="all">All</option>
       <option value="Tamil">Tamil</option>
@@ -935,20 +1473,18 @@ footer span{color:var(--red);}
       <option value="all">All</option>
     </select>
   </div>
+  <div class="select-wrap select-wrap-platform">
+    <span class="select-icon sort-by-label">Streaming on</span>
+    <select id="platformSelect" class="sort-select sort-select-labeled" onchange="onFilterSelect()">
+      <option value="all">Any service</option>
+    </select>
+  </div>
   <div class="select-wrap select-wrap-region">
     <span class="select-icon sort-by-label">Region</span>
     <select id="regionSelect" class="sort-select sort-select-labeled" onchange="onRegionChange()">
       <option value="US" selected>US</option>
       <option value="UK">UK</option>
     </select>
-  </div>
-  <button id="allMoviesBtn" class="ctrl-btn" onclick="showAllMoviesNewest()">🎞️ All Movies</button>
-  <button id="newStreamBtn" class="ctrl-btn" onclick="toggleNewStreaming(this)">📺 New on Streaming<span id="newStreamCount"></span></button>
-  <button id="highRatedBtn" class="ctrl-btn" onclick="sortByHighestRated(this)">⭐ Highest Rated</button>
-  <button id="comingSoonBtn" class="ctrl-btn" onclick="toggleComingSoon(this)">🗓️ Releasing Soon<span id="comingSoonCount"></span></button>
-  <button id="ottSoonBtn" class="ctrl-btn" onclick="toggleOttSoon(this)">📲 Coming to OTT<span id="ottSoonCount"></span></button>
-  <button id="newReleasesBtn" class="ctrl-btn" onclick="toggleNewReleases(this)">🆕 New Releases<span id="newReleasesCount"></span></button>
-  <button id="nowInTheatersBtn" class="ctrl-btn" onclick="toggleNowInTheaters(this)">🎬 Now in Theaters</button>
   </div>
   <div class="view-toggle">
     <button id="viewGrid" class="view-btn active" onclick="setView('grid')" title="Grid view" aria-label="Grid view">
@@ -958,37 +1494,39 @@ footer span{color:var(--red);}
       <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="4" width="4" height="4" rx="1"/><rect x="9" y="5" width="12" height="2" rx="1"/><rect x="3" y="10" width="4" height="4" rx="1"/><rect x="9" y="11" width="12" height="2" rx="1"/><rect x="3" y="16" width="4" height="4" rx="1"/><rect x="9" y="17" width="12" height="2" rx="1"/></svg>
     </button>
   </div>
-</div>
-
-<div class="search-wrap-outer">
-  <div class="search-wrap search-wrap-below-filters">
-    <input class="search-input" type="text" placeholder="Movie name, or ✨ ask for a pick" id="searchInput" oninput="handleSearchInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();searchEnter();}" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" name="movie-search-field"/>
-    <div id="suggestions" class="suggestions"></div>
-    <button class="search-clear" id="searchClear" onclick="clearSearch()" title="Clear search" aria-label="Clear search">✕</button>
-    <button class="search-icon" id="searchGo" onclick="searchEnter();" title="Search" aria-label="Search"><span class="search-ask-label">✨ Ask</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg></button>
   </div>
 </div>
-
 <div class="grid-wrap">
   <div class="ask-panel" id="askPanel"></div>
   <div class="grid-header">
     <p class="section-title" id="gridLabel">All Movies</p>
     <div class="score-legend">
-      <span class="legend-intro">Masala Meter /100:</span>
-      <span class="legend-item legend-clickable" onclick="toggleTierFilter('Vera Level', this)"><span style="color:#10D96A;">🔥🔥🔥🔥🔥</span> 85+</span>
-      <span class="legend-item legend-clickable" onclick="toggleTierFilter('Semma', this)"><span style="color:#5BA8FF;">🔥🔥🔥🔥</span> 75+</span>
-      <span class="legend-item legend-clickable" onclick="toggleTierFilter('Paakkalam', this)"><span style="color:#7C5CFC;">🔥🔥🔥</span> 65+</span>
-      <span class="legend-item legend-clickable" onclick="toggleTierFilter('Parava illa', this)"><span style="color:#FFB020;">🔥🔥</span> 50+</span>
-      <span class="legend-item legend-clickable" onclick="toggleTierFilter('Mokkai', this)"><span style="color:#FF5C7A;">🔥</span> &lt;50</span>
+      <span class="legend-intro">Masala Meter /100</span>
+      <span class="legend-item legend-clickable" onclick="toggleTierFilter('Vera Level', this)" title="Vera Level" style="--t:#10D96A"><small>🔥🔥🔥🔥🔥</small> <b>85+</b> <span class="mmt-legname">Vera Level</span></span>
+      <span class="legend-item legend-clickable" onclick="toggleTierFilter('Semma', this)" title="Semma" style="--t:#5BA8FF"><small>🔥🔥🔥🔥</small> <b>75+</b> <span class="mmt-legname">Semma</span></span>
+      <span class="legend-item legend-clickable" onclick="toggleTierFilter('Paakkalam', this)" title="Paakkalam" style="--t:#8F74FF"><small>🔥🔥🔥</small> <b>65+</b> <span class="mmt-legname">Paakkalam</span></span>
+      <span class="legend-item legend-clickable" onclick="toggleTierFilter('Parava illa', this)" title="Parava illa" style="--t:#FFB020"><small>🔥🔥</small> <b>50+</b> <span class="mmt-legname">Parava illa</span></span>
+      <span class="legend-item legend-clickable" onclick="toggleTierFilter('Mokkai', this)" title="Mokkai" style="--t:#FF5C7A"><small>🔥</small> <b>&lt;50</b> <span class="mmt-legname">Mokkai</span></span>
       <span class="legend-clear" id="legendClear" onclick="clearTierFilter()" style="display:none;">✕ Clear</span>
+      <button class="mmt-reset" onclick="mmtResetAll()">Reset all</button>
     </div>
   </div>
   <div class="movies-grid" id="moviesGrid">
     <div class="loading"><div class="spinner"></div>Loading movies...</div>
   </div>
+  <div class="mmt-more" id="mmtMore"></div>
 </div>
+</section>
+</main>
 
-<footer>Built with ❤️ · Powered by TMDB, OMDB & Gemini<br><span style="font-size:11px;color:var(--text3);">This product uses the TMDB API but is not endorsed or certified by TMDB.</span><br><span style="font-size:11px;color:var(--text3);display:inline-block;margin-top:8px;max-width:580px;">Scores are a weighted average across seven dimensions — writing, emotional impact, entertainment, performances, rewatchability, critical consensus, and audience reception — drawn from critics and real audience response, and anchored against benchmark films at every tier. Even so, taste is personal: you may love what scored low, or vice versa. A well-researched guide, not a verdict. 🍿</span><br><span style="font-size:11px;color:var(--text3);display:inline-block;margin-top:8px;max-width:580px;">Scores and summaries are Masala Meter's own. Critics, studios and platforms are referenced, not affiliated or endorsing. Posters and images via TMDB; ratings via IMDb/OMDb, Letterboxd and TMDB. All trademarks and images belong to their respective owners.</span></footer>
+<footer class="mmt-footer">
+  <div class="mmt-footer-in">
+    <div class="mmt-footer-links"><b>Masala Meter Ratings</b><a href="#" onclick="mmtGo('about');return false;">How we score</a><a href="#" onclick="openHowTo();return false;">How to use</a><a href="privacy.html">Privacy</a></div>
+    <p>Built with ❤️ · Powered by TMDB, OMDB &amp; Gemini. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+    <p>Scores are a weighted average across seven dimensions — writing, emotional impact, entertainment, performances, rewatchability, critical consensus, and audience reception — drawn from critics and real audience response, and anchored against benchmark films at every tier. Even so, taste is personal: you may love what scored low, or vice versa. A well-researched guide, not a verdict. 🍿</p>
+    <p>Scores and summaries are Masala Meter's own. Critics, studios and platforms are referenced, not affiliated or endorsing. Posters and images via TMDB; ratings via IMDb/OMDb, Letterboxd and TMDB. All trademarks and images belong to their respective owners.</p>
+  </div>
+</footer>
 
 <!-- Movie Detail Modal -->
 <div class="modal-overlay" id="detailModal" onclick="closeModalOverlay(event,'detailModal')">
@@ -1072,6 +1610,12 @@ footer span{color:var(--red);}
         <span class="conf-badge tier-mokkai">Low</span>
         <span style="font-size:15px;color:var(--text)">Limited critic coverage</span>
       </div>
+    </div>
+
+    <div class="about-section">
+      <p class="about-section-label">Tags on the posters</p>
+      <div class="mmt-tagdemo"><span class="mmt-tagdemo-ns">New to Stream</span><span class="mmt-tagdemo-cs">Releasing Soon</span><span class="mmt-tagdemo-th">🎬 Now in Theaters</span></div>
+      <p style="font-size:15px;color:var(--text);line-height:1.7;"><b>New to Stream</b>: landed on a streaming service in the last 8 weeks. <b>Releasing Soon</b>: a confirmed future release, not scored yet. <b>Now in Theaters</b>: a recent release with a confirmed US theatrical run.</p>
     </div>
 
     <div class="about-section">
@@ -1253,7 +1797,8 @@ function jsAttrEscape(str) {
 function getBarColor(score) {
   const s = Number(score);
   if (s >= 85) return "#10D96A";
-  if (s >= 70) return "#5BA8FF";
+  if (s >= 75) return "#5BA8FF";
+  if (s >= 65) return "#8F74FF";
   if (s >= 50) return "#FFB020";
   return "#FF5C7A";
 }
@@ -1382,7 +1927,7 @@ function buildStreamingButtons(m) {
   const relTime = new Date(relRaw).getTime();
   if (!isNaN(relTime) && relTime > Date.now()) {
     const relStr = new Date(relTime).toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"});
-    return `<div class="modal-section"><div class="modal-section-label">Where to Watch</div>
+    return `<div class="modal-section mmt-watch">${mmtWatchHead_()}
       <div style="color:#FFB020;font-size:14px;font-weight:700;margin-bottom:6px;">🗓️ Not released yet</div>
       <div class="ott-note">Expected ${relStr}. <a href="${jwLink}" target="_blank" style="color:#FFB020;">Check JustWatch →</a></div></div>`;
   }
@@ -1391,7 +1936,7 @@ function buildStreamingButtons(m) {
   if (!ott) {
     if (isInTheaters(m)) {
       const showtimes = `https://www.google.com/search?q=${encodeURIComponent(title + " showtimes near me")}`;
-      return `<div class="modal-section"><div class="modal-section-label">Where to Watch</div>
+      return `<div class="modal-section mmt-watch">${mmtWatchHead_()}
         <div style="color:#FFB020;font-size:14px;font-weight:700;margin-bottom:8px;">🎬 Likely in Theaters</div>
         ${ottExpectedHtml_(m)}
         <div class="ott-wrap">
@@ -1401,7 +1946,7 @@ function buildStreamingButtons(m) {
     }
 
     // Older film with no streaming data — show a JustWatch lookup link
-    return `<div class="modal-section"><div class="modal-section-label">Where to Watch</div>
+    return `<div class="modal-section mmt-watch">${mmtWatchHead_()}
       ${ottExpectedHtml_(m)}
       <div class="ott-note">${ottExpectedHtml_(m) ? "Not on streaming yet." : `No ${region} streaming data found.`} <a href="${jwLink}" target="_blank" style="color:#FFB020;">Check JustWatch →</a></div></div>`;
   }
@@ -1412,7 +1957,7 @@ function buildStreamingButtons(m) {
     if (p.keys.some(k => ottLower.includes(k))) {
       // Same black-or-white text pick as the card badges, so a light brand
       // color (SonyLIV's white, Hulu's green) never hides its own label.
-      found.push(`<a href="${p.url(title)}" target="_blank" class="ott-btn" style="--ott-color:${p.color};color:${getContrastTextColor_(p.color)}">${p.label}</a>`);
+      found.push(`<span class="mmt-plat"><a href="${p.url(title)}" target="_blank" class="ott-btn" style="--ott-color:${p.color};color:${getContrastTextColor_(p.color)}">${p.label}</a><button class="mmt-seeall" onclick="mmtBrowsePlatform('${jsAttrEscape(p.label)}')" title="See everything on ${escapeAskHtml_(p.label)}">See all →</button></span>`);
     }
   });
 
@@ -1445,7 +1990,7 @@ function buildStreamingButtons(m) {
     sinceBadge = `<div style="margin-top:6px;color:var(--text2);font-size:12px;">Available to stream since ${sinceStr}</div>`;
   }
 
-  return `<div class="modal-section"><div class="modal-section-label">Where to Watch</div>${inner}${newBadge}${sinceBadge}</div>`;
+  return `<div class="modal-section mmt-watch">${mmtWatchHead_()}${inner}${newBadge}${sinceBadge}</div>`;
 }
 
 function buildMetaGrid(m) {
@@ -2297,7 +2842,8 @@ function buildScoreBreakdown(m) {
       <span class="breakdown-score" style="color:${color}">${score}</span>
     </div>`;
   }).join("");
-  return `<div class="score-breakdown"><div class="breakdown-title">Score Breakdown</div>${rows}</div>`;
+  const key = MASALA_TIERS.map(t => `<span><i style="background:${t.color}"></i>${t.name}</span>`).join("");
+  return `<div class="score-breakdown"><div class="breakdown-title">Score Breakdown</div>${rows}<div class="mmt-barkey">${key}</div></div>`;
 }
 
 let cameFromSharedLink = false;
@@ -2542,7 +3088,7 @@ function countUp(el, target) {
 const MASALA_TIERS = [
   { name: "Vera Level",  min: 85, emoji: "🔥🔥🔥🔥🔥", cssClass: "tier-vera",      color: "#10D96A" },
   { name: "Semma",       min: 75, emoji: "🔥🔥🔥🔥",   cssClass: "tier-semma",     color: "#5BA8FF" },
-  { name: "Paakkalam",   min: 65, emoji: "🔥🔥🔥",     cssClass: "tier-paakkalam", color: "#7C5CFC" },
+  { name: "Paakkalam",   min: 65, emoji: "🔥🔥🔥",     cssClass: "tier-paakkalam", color: "#8F74FF" },
   { name: "Parava illa", min: 50, emoji: "🔥🔥",       cssClass: "tier-parava",    color: "#FFB020" },
   { name: "Mokkai",      min: 0,  emoji: "🔥",         cssClass: "tier-mokkai",    color: "#FF5C7A" }
 ];
@@ -2799,10 +3345,15 @@ function setupCarouselAutoScroll(container) {
 function populateYears() {
   const sel = document.getElementById("yearSelect");
   if (!sel) return;
-  const years = [...new Set(allMovies.map(m => String(m.Year||"").trim()).filter(Boolean))]
-    .sort((a, b) => Number(b) - Number(a));
-  sel.innerHTML = '<option value="all">All</option>' +
-    years.map(y => `<option value="${y}">${y}</option>`).join("");
+  // Noir: a short list (this year, last year, then decades) instead of
+  // one option per year. Values: "2026" (one year), "d:2020" (a decade),
+  // "lt:1990" (anything before 1990) — see mmtYearMatch_ in filterMovies.
+  const prev = sel.value;
+  const y = new Date().getFullYear();
+  const opts = [["all", "Any"], [String(y), String(y)], [String(y - 1), String(y - 1)],
+    ["d:2020", "2020s"], ["d:2010", "2010s"], ["d:2000", "2000s"], ["d:1990", "1990s"], ["lt:1990", "Before 1990"]];
+  sel.innerHTML = opts.map(([v, l]) => `<option value="${v}">${l}</option>`).join("");
+  if (opts.some(o => o[0] === prev)) sel.value = prev;
 }
 
 // Platform options are derived live from whatever's actually in the data
@@ -2816,22 +3367,14 @@ function populatePlatforms() {
   if (!sel) return;
   const region = getSelectedRegion();
   const platforms = new Set();
-  allMovies.forEach(m => {
-    const raw = region === "UK" ? (m.StreamingUK || m.Streaminguk || "") : (m.OTTInfo || m.OTTinfo || m.Streaming || "");
-    if (!raw) return;
-    raw.split(",").forEach(p => {
-      const name = p.trim();
-      // Same "with ads" cleanup as buildStreamingButtons — a separate
-      // ad-supported-tier entry alongside the base platform isn't a
-      // distinct platform worth its own filter option.
-      if (!name || /with ads/i.test(name)) return;
-      platforms.add(name);
-    });
-  });
+  // Noir: one option per service under its short name ("Prime", not
+  // "Amazon Prime Video" and "Prime Video" separately) — mmtPlatformsOf.
+  void region;
+  allMovies.forEach(m => mmtPlatformsOf(m).forEach(name => platforms.add(name)));
   const sorted = [...platforms].sort((a, b) => a.localeCompare(b));
   const prevValue = sel.value;
-  sel.innerHTML = '<option value="all">All</option>' +
-    sorted.map(p => `<option value="${p}">${p}</option>`).join("");
+  sel.innerHTML = '<option value="all">Any service</option>' +
+    sorted.map(p => `<option value="${escapeAskHtml_(p)}">${escapeAskHtml_(p)}</option>`).join("");
   if (sorted.indexOf(prevValue) !== -1) sel.value = prevValue; // keep selection across a re-render if still valid
 }
 
@@ -2900,9 +3443,10 @@ function renderMovies(movies) {
     const theaterBadge = !upcoming && isNowInTheaters(m) ? `<div class="card-theater-badge">🎬 Now in Theaters</div>` : "";
     const scoreBadge = upcoming
       ? `<span class="card-score" style="background:rgba(255,176,32,0.22);color:#FFB020;">🗓️ Releasing Soon</span>`
-      : `<span class="card-score ${getTierClass(m.ConsensusTier, m.GauthamScore)}">${m.GauthamScore||"—"} ${getTierEmoji(m.ConsensusTier, m.GauthamScore)}</span>`;
+      : `<span class="card-score ${getTierClass(m.ConsensusTier, m.GauthamScore)}">${m.GauthamScore||"—"}<small>${getTierEmoji(m.ConsensusTier, m.GauthamScore)}</small></span>`;
+    const platName = upcoming ? "" : (mmtPlatformsOf(m)[0] || "");
     return `
-    <div class="card" onclick="openMovie(${i})" style="animation-delay:${Math.min(i,12)*0.04}s">
+    <div class="card" onclick="openMovie(${i})" style="animation-delay:${Math.min(i % 36, 18)*0.022}s">
       <div class="card-poster-wrap">
       ${m.PosterURL
         ?`<img class="card-poster" src="${m.PosterURL}" alt="${m.Title}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'"/><div class="card-poster-placeholder" style="display:none">🎬</div>`
@@ -2914,9 +3458,9 @@ function renderMovies(movies) {
       <div class="card-body">
         <div class="card-info">
           <div class="card-title">${m.Title}</div>
-          <div class="card-meta">${m.Year||""} ${m.Director?"· "+m.Director:""}</div>
+          <div class="card-meta">${[m.Language, m.Year, m.Director].filter(Boolean).join(" · ")}</div>
         </div>
-        ${scoreBadge}
+        <div class="mmt-card-foot">${scoreBadge}${platName ? `<span class="mmt-card-plat">${escapeAskHtml_(platName)}</span>` : ""}</div>
       </div>
     </div>`;
   }).join("");
@@ -3178,17 +3722,12 @@ function filterMovies(whileTyping, keepAskMode) {
 
     const yearSel = document.getElementById("yearSelect");
     if (yearSel && yearSel.value !== "all") {
-      filtered = filtered.filter(m => String(m.Year||"").trim() === yearSel.value);
+      filtered = filtered.filter(m => mmtYearMatch_(m, yearSel.value));
     }
 
     const platformSel = document.getElementById("platformSelect");
     if (platformSel && platformSel.value !== "all") {
-      const region = getSelectedRegion();
-      filtered = filtered.filter(m => {
-        const raw = region === "UK" ? (m.StreamingUK || m.Streaminguk || "") : (m.OTTInfo || m.OTTinfo || m.Streaming || "");
-        if (!raw) return false;
-        return raw.split(",").map(s => s.trim()).indexOf(platformSel.value) !== -1;
-      });
+      filtered = filtered.filter(m => mmtPlatformsOf(m).indexOf(platformSel.value) !== -1);
     }
   }
 
@@ -4496,24 +5035,24 @@ function openMovie(index) {
   const upcoming = isComingSoon(m);
   document.getElementById("modalContent").innerHTML=`
     <div class="modal-scroll-region">
-    ${cameFromSharedLink ? `<div class="shared-link-banner" onclick="closeDetail(); document.getElementById('moviesGrid').scrollIntoView({behavior:'smooth'});">
+    ${cameFromSharedLink ? `<div class="shared-link-banner" onclick="closeDetail(); mmtGo('browse');">
       🎬 This is one of 600+ movies on Masala Meter — <span class="shared-link-cta">tap to explore them all →</span>
     </div>` : ""}
-    ${m.PosterURL
-      ?`<div class="modal-poster-wrap"><img class="modal-poster" src="${m.PosterURL}" alt="${m.Title}"/><button class="modal-close" onclick="closeDetail()">✕</button></div>`
-      :`<div class="modal-poster-placeholder">🎬<button class="modal-close" onclick="closeDetail()">✕</button></div>`}
-    <div class="modal-body">
-      <h2 class="modal-title">${m.Title}</h2>
-      <p class="modal-meta">${[formattedReleaseDate,m.Language?`<span class="meta-language">${m.Language}</span>`:"",m.Director,m.Genre?`<span class="meta-genre">${m.Genre}</span>`:""].filter(Boolean).join(" · ")}</p>
-      <div class="badges-row">
-        ${m.GauthamScore?`<div class="gmdb-badge" onclick="openAbout()" style="cursor:pointer;" title="Tap to see what this score means"><span class="gmdb-badge-label">MASALA METER</span>${m.GauthamScore}</div>`:""}
-        ${(m.ConsensusTier||m.GauthamScore)?`<span class="modal-badge ${getTierClass(m.ConsensusTier, m.GauthamScore)}" onclick="openAbout()" style="cursor:pointer;" title="Tap to see what this tier means">${getTierEmoji(m.ConsensusTier, m.GauthamScore)} ${getTierLabel(m.ConsensusTier, m.GauthamScore)}</span>`:""}
+    <div class="mmt-mtop">
+      <button class="modal-close mmt-mclose" onclick="closeDetail()" aria-label="Close">✕</button>
+      <div class="mmt-mposter"><span class="mmt-mposter-t">${m.Title}</span>${m.PosterURL ? `<img class="modal-poster" src="${m.PosterURL}" alt="${escapeAskHtml_(m.Title)}" onerror="this.remove()"/>` : ""}${mmtRibbonHtml_(m)}</div>
+      <div class="mmt-minfo">
+        <h2 class="modal-title">${m.Title}</h2>
+        <p class="modal-meta">${[formattedReleaseDate,m.Language?`<span class="meta-language">${m.Language}</span>`:"",m.Director,m.Runtime?escapeAskHtml_(m.Runtime):""].filter(Boolean).join(" · ")}</p>
+        ${mmtTagsHtml_(m)}
+        ${upcoming ? `<span class="mmt-mcs">🗓️ Releasing Soon · ${formattedReleaseDate}</span>` : mmtScorePanelHtml_(m)}
+        ${mmActionsHtml(m)}
+        ${m.Takeaway?`<p class="mmt-mtk">“${m.Takeaway}”</p>`:""}
       </div>
-      ${mmActionsHtml(m)}
-      ${isNowInTheaters(m)?`<p style="font-size:14px;color:#ff9e9e;margin-bottom:1rem;"><b style="color:#ff6b6b;">🎬 Now in Theaters</b></p>`:""}
-      ${upcoming?`<p style="font-size:14px;color:#FFD27A;margin-bottom:1rem;"><b style="color:#FFB020;">🗓️ Releasing Soon</b> — expected ${formattedReleaseDate}</p>`:""}
+    </div>
+    <div class="modal-body">
+      ${isNowInTheaters(m)?`<p class="mmt-mline mmt-mline-th"><b>🎬 Now in Theaters</b></p>`:""}
       ${buildStreamingButtons(m)}
-      ${m.Takeaway?`<div class="takeaway">${m.Takeaway}</div>`:""}
       ${buildMetaGrid(m)}
       ${m.ReviewSummary?`<div class="modal-section"><div class="modal-section-label">Review</div><div class="modal-section-value">${m.ReviewSummary}</div></div>`:""}
       ${m.Storyline?`<div class="modal-section"><div class="modal-section-label">Storyline</div>${buildStoryline(m.Storyline)}</div>`:""}
@@ -4529,7 +5068,7 @@ function openMovie(index) {
     </div>
       <div class="modal-actions">
         <button class="modal-btn modal-btn-share" onclick="shareMovie('${jsAttrEscape(m.Title)}', '${m.Year||''}')">↗ Share</button>
-        ${isNativeApp() ? `<button class="modal-btn modal-btn-remind" onclick="remindMeLater('${jsAttrEscape(m.Title)}')">⏰ Remind Me</button>` : ""}
+        ${isNativeApp() ? `<button class="modal-btn modal-btn-remind" onclick="remindMeLater('${jsAttrEscape(m.Title)}')">⏰ Remind me</button>` : ""}
         <button class="modal-btn modal-btn-secondary" onclick="closeDetail()" style="flex:1;">Close</button>
       </div>`;
   document.getElementById("detailModal").classList.add("open");
@@ -5049,6 +5588,433 @@ try {
 // page actually show up before asking for anything.
 setTimeout(initInstallBanner, 1500);
 
+// =============================================
+// NOIR REDESIGN (testing/ only)
+// A view router (Home, Browse, Top 10, Songs, Games, How we score, My List)
+// layered over the existing code. Every existing function still does its
+// job; the ones below are wrapped, not rewritten, so search, Ask, filters,
+// share, deep links and the app-only features keep working as before.
+// =============================================
+var MMT = { view: "home", limit: 36, sig: "", more: false, homeLang: "Tamil", topLang: "Tamil", movie: null };
+var MMT_PAGE = 36;
+var MMT_LANGS = ["Tamil", "Hindi", "Malayalam", "Telugu", "Kannada", "English"];
+var MMT_MEAN = { "Vera Level": "On another level", "Semma": "Awesome", "Paakkalam": "Watchable", "Parava illa": "Not bad", "Mokkai": "Lame" };
+var MMT_RANGE = { "Vera Level": "85–100", "Semma": "75–84", "Paakkalam": "65–74", "Parava illa": "50–64", "Mokkai": "Below 50" };
+var MMT_TIER_BG = { "Vera Level": "rgba(16,217,106,0.16)", "Semma": "rgba(91,168,255,0.18)", "Paakkalam": "rgba(124,92,252,0.24)", "Parava illa": "rgba(255,176,32,0.18)", "Mokkai": "rgba(255,92,122,0.18)" };
+var MMT_FILTER_TITLES = {
+  "all": "All films", "new-streaming": "New on streaming", "now-in-theaters": "In theaters",
+  "new-releases": "New releases", "coming-soon": "Releasing soon", "ott-soon": "Coming to OTT",
+  "my-list": "My List", "watched": "Watched"
+};
+
+function mmtEsc(s) { return escapeAskHtml_(String(s == null ? "" : s)); }
+function mmtIdx(m) { return allMovies.indexOf(m); }
+function mmtOpenAttr(m) { return `openMovieFromCarousel(${mmtIdx(m)})`; }
+function mmtScored() { return allMovies.filter(m => !isComingSoon(m) && Number(m.GauthamScore) > 0); }
+function mmtByScore(a, b) { return (Number(b.GauthamScore) - Number(a.GauthamScore)) || String(a.Title).localeCompare(String(b.Title)); }
+function mmtPill(m) {
+  const t = getMasalaTier(m.GauthamScore);
+  if (!t) return "";
+  return `<span class="card-score ${t.cssClass}">${m.GauthamScore}<small>${t.emoji}</small></span>`;
+}
+function mmtImg(m, extra) {
+  return m.PosterURL ? `<img src="${mmtEsc(m.PosterURL)}" alt="" loading="lazy" onerror="this.remove()"${extra || ""}>` : "";
+}
+
+// Year dropdown values (see populateYears): "2026", "d:2020", "lt:1990".
+function mmtYearMatch_(m, v) {
+  const y = parseInt(m.Year, 10) || 0;
+  if (v.indexOf("d:") === 0) { const d = Number(v.slice(2)); return y >= d && y < d + 10; }
+  if (v.indexOf("lt:") === 0) return y > 0 && y < Number(v.slice(3));
+  return String(m.Year || "").trim() === v;
+}
+
+// Streaming services a film is on in the selected region, as short known
+// names ("Prime", "Hotstar") so the "Streaming on" filter has one option
+// per service. Same name matching as the Where-to-Watch buttons.
+function mmtPlatformsOf(m) {
+  const region = getSelectedRegion();
+  const raw = region === "UK" ? (m.StreamingUK || m.Streaminguk || "") : (m.OTTInfo || m.OTTinfo || m.Streaming || "");
+  if (!raw) return [];
+  const out = [];
+  String(raw).split(",").forEach(p => {
+    const name = p.trim().replace(/^(Stream|Free|Rent|Buy|Available)\s+on\s+/i, "").replace(/\s*\((US|UK)\)\s*$/i, "").trim();
+    if (!name || /with ads/i.test(name)) return;
+    const lower = name.toLowerCase();
+    const known = KNOWN_PLATFORMS.find(k => k.keys.some(key => lower.includes(key)));
+    const label = known ? known.label : name;
+    if (out.indexOf(label) === -1) out.push(label);
+  });
+  return out;
+}
+
+// ---- review popup pieces ----
+function mmtRibbonHtml_(m) {
+  if (isComingSoon(m)) return `<div class="card-new-ribbon card-coming-ribbon">Releasing Soon</div>`;
+  if (isNewOnStreaming(m)) return `<div class="card-new-ribbon">New to Stream</div>`;
+  return "";
+}
+function mmtTagsHtml_(m) {
+  const tags = [];
+  if (isComingSoon(m)) tags.push(`<span class="mmt-tag mmt-tag-cs">Releasing soon</span>`);
+  else if (isNewOnStreaming(m)) tags.push(`<span class="mmt-tag mmt-tag-ns">New to stream</span>`);
+  if (!isComingSoon(m) && isNowInTheaters(m)) tags.push(`<span class="mmt-tag mmt-tag-th">Now in theaters</span>`);
+  if (m.Language) tags.push(`<span class="mmt-tag">${mmtEsc(m.Language)}</span>`);
+  String(m.Genre || "").split(/[,/|]/).map(g => g.trim()).filter(Boolean).slice(0, 3)
+    .forEach(g => tags.push(`<span class="mmt-tag">${mmtEsc(g)}</span>`));
+  return tags.length ? `<div class="mmt-tags">${tags.join("")}</div>` : "";
+}
+function mmtScorePanelHtml_(m) {
+  const t = getMasalaTier(m.GauthamScore);
+  if (!t) return "";
+  return `<button class="mmt-spanel" style="--t:${t.color};--tb:${MMT_TIER_BG[t.name]}" onclick="mmtScoreInfo()" title="What this score means">
+    <span class="mmt-spanel-n"><b>${m.GauthamScore}</b><small>/100</small></span>
+    <span class="mmt-spanel-t"><b><small>${t.emoji}</small>${t.name}</b><i>“${MMT_MEAN[t.name]}” · How we score →</i></span>
+  </button>`;
+}
+function mmtScoreInfo() {
+  if (document.getElementById("detailModal").classList.contains("open")) closeDetail();
+  mmtGo("about");
+}
+function mmtWatchHead_() {
+  const r = getSelectedRegion();
+  return `<div class="mmt-watch-head"><span class="modal-section-label">Where to Watch</span><span class="mmt-seg" role="group" aria-label="Region"><button class="${r === "US" ? "on" : ""}" onclick="mmtSetRegion('US')">US</button><button class="${r === "UK" ? "on" : ""}" onclick="mmtSetRegion('UK')">UK</button></span></div>`;
+}
+function mmtSetRegion(r) {
+  const sel = document.getElementById("regionSelect");
+  if (!sel || sel.value === r) return;
+  sel.value = r;
+  onRegionChange();
+  const box = document.querySelector("#modalContent .mmt-watch");
+  if (box && MMT.movie) {
+    const tmp = document.createElement("div");
+    tmp.innerHTML = buildStreamingButtons(MMT.movie);
+    if (tmp.firstElementChild) box.replaceWith(tmp.firstElementChild);
+  }
+  if (MMT.view === "home") mmtRenderHome();
+}
+// "See all →" next to a service in Where to Watch: Browse, filtered to it.
+function mmtBrowsePlatform(label) {
+  if (document.getElementById("detailModal").classList.contains("open")) closeDetail();
+  showAllMoviesNewest();
+  const sel = document.getElementById("platformSelect");
+  if (sel) {
+    if (![...sel.options].some(o => o.value === label)) sel.insertAdjacentHTML("beforeend", `<option value="${mmtEsc(label)}">${mmtEsc(label)}</option>`);
+    sel.value = label;
+  }
+  filterMovies();
+  mmtGo("browse");
+}
+function mmtResetAll() {
+  const sel = document.getElementById("platformSelect");
+  if (sel) sel.value = "all";
+  showAllMoviesNewest();
+}
+function mmtQuick(id) {
+  showAllMoviesNewest();
+  const btn = document.getElementById(id);
+  if (btn) btn.click();
+  mmtGo("browse");
+}
+function mmtTierBrowse(name) {
+  showAllMoviesNewest();
+  const el = [...document.querySelectorAll(".legend-clickable")].find(x => x.title === name);
+  toggleTierFilter(name, el);
+  mmtGo("browse");
+}
+function mmtLangBrowse(lang) {
+  showAllMoviesNewest();
+  const sel = document.getElementById("langSelect");
+  if (sel) sel.value = lang;
+  filterMovies();
+  mmtGo("browse");
+}
+
+// ---- views ----
+function mmtCleanUrl_() {
+  const params = new URLSearchParams(location.search);
+  params.delete("movie");
+  const q = params.toString();
+  return location.pathname + (q ? "?" + q : "") + location.hash;
+}
+function mmtShowPage_(id) {
+  ["songsModal", "gamesModal", "aboutModal"].forEach(x => {
+    const el = document.getElementById(x);
+    if (el) el.classList.toggle("mmt-inview", x === id);
+  });
+}
+function mmtGo(v, opts) {
+  opts = opts || {};
+  const prev = MMT.view;
+  if (prev === "games" && v !== "games" && typeof GM !== "undefined") clearInterval(GM.timer);
+  // Any open popup gives way to the new view (the review popup keeps its
+  // own Close/back handling, so only close it when it is actually open).
+  if (document.getElementById("detailModal").classList.contains("open")) closeDetail();
+  ["songDetailModal", "top10Modal", "howToModal"].forEach(id => document.getElementById(id)?.classList.remove("open"));
+  MMT.view = v;
+  const nav = v === "mylist" ? "mylist" : v;
+  document.body.setAttribute("data-mmt-view", v === "mylist" ? "browse" : v);
+  document.body.setAttribute("data-mmt-nav", nav);
+  document.querySelectorAll("#mmtNav button, #mmtTabbar button").forEach(b => b.classList.toggle("on", b.dataset.v === nav));
+  mmtShowPage_(null);
+  if (v === "home") mmtRenderHome();
+  else if (v === "top10") mmtRenderTop10();
+  else if (v === "songs") {
+    mmtOrigOpenSongs();
+    document.getElementById("songsModal").classList.remove("open");
+    mmtShowPage_("songsModal");
+  } else if (v === "games") {
+    if (prev !== "games" || opts.fresh) openGames();
+    document.getElementById("gamesModal").classList.remove("open");
+    mmtShowPage_("gamesModal");
+  } else if (v === "about") {
+    document.getElementById("aboutModal").classList.remove("open");
+    mmtShowPage_("aboutModal");
+  } else if (v === "mylist") {
+    const btn = document.getElementById("myListBtn");
+    if (btn && !btn.classList.contains("active")) mmShowList(btn, "my-list");
+  }
+  if (!opts.noHistory && prev !== v) {
+    try { history.pushState({ mmtView: v }, "", mmtCleanUrl_()); } catch (e) {}
+  }
+  if (!opts.keepScroll) window.scrollTo(0, 0);
+}
+window.addEventListener("popstate", e => {
+  const v = e.state && e.state.mmtView;
+  if (v && v !== MMT.view) mmtGo(v, { noHistory: true });
+});
+
+// ---- Home ----
+function mmtHomeYear_() {
+  const y = new Date().getFullYear();
+  const n = mmtScored().filter(m => parseInt(m.Year, 10) === y).length;
+  return n >= 8 ? y : y - 1;
+}
+function mmtSecHead_(title, link) {
+  return `<div class="mmt-sechead"><h2 class="mmt-h2">${title}</h2>${link || ""}</div>`;
+}
+function mmtTopRows_(lang, compact) {
+  const year = top10Year();
+  const list = top10List(lang, year);
+  if (!list.length) return `<div class="mmt-empty">No ${mmtEsc(lang)} films from ${year} scored yet.</div>`;
+  return list.map((m, i) => `<button class="mmt-toprow${compact ? " mmt-toprow-c" : ""}" onclick="${mmtOpenAttr(m)}" style="animation-delay:${i * 0.03}s">
+      <span class="mmt-rank">${i + 1}</span>
+      <span class="mmt-thumb">${mmtImg(m)}</span>
+      <span class="mmt-rowtext"><b>${mmtEsc(m.Title)}</b><span>${mmtEsc([m.Director, (mmtPlatformsOf(m)[0] || "")].filter(Boolean).join(" · "))}</span></span>
+      ${mmtPill(m)}
+    </button>`).join("");
+}
+function mmtLangTabs_(current, fn) {
+  return `<div class="mmt-tabs">${MMT_LANGS.map(l => `<button class="${l === current ? "on" : ""}" onclick="${fn}('${l}')">${l}</button>`).join("")}</div>`;
+}
+function mmtNsRow_(m, i, theater) {
+  const plat = mmtPlatformsOf(m)[0];
+  const rel = theater && /^\d{4}-\d{2}-\d{2}/.test(m.ReleaseDate || "")
+    ? "Released " + new Date(m.ReleaseDate.slice(0, 10) + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "";
+  const extra = theater ? (rel ? ` · <em class="mmt-em-th">${rel}</em>` : "") : (plat ? ` · <em>${mmtEsc(plat)}</em>` : "");
+  return `<button class="mmt-nsrow" onclick="${mmtOpenAttr(m)}" style="animation-delay:${i * 0.04}s">
+        <span class="mmt-thumb mmt-thumb-l">${mmtImg(m)}</span>
+        <span class="mmt-rowtext"><span class="mmt-nsrow-top"><b>${mmtEsc(m.Title)}</b>${mmtPill(m)}</span>
+          <span>${mmtEsc(m.Language)} · ${mmtEsc(m.Year)}${extra}</span>
+          ${m.Takeaway ? `<span class="mmt-clamp2">${mmtEsc(m.Takeaway)}</span>` : ""}</span>
+      </button>`;
+}
+function mmtHomeLang(l) { MMT.homeLang = l; mmtRenderHome(); }
+function mmtTopLang(l) { MMT.topLang = l; mmtRenderTop10(); }
+function mmtRenderHome() {
+  const el = document.getElementById("mmtHome");
+  if (!el) return;
+  if (!allMovies.length) { el.innerHTML = `<div class="loading"><div class="spinner"></div>Loading movies...</div>`; return; }
+  const scored = mmtScored();
+  const year = mmtHomeYear_();
+  const pool = scored.filter(m => parseInt(m.Year, 10) === year).sort(mmtByScore);
+  const feat = pool.find(m => m.PosterURL && m.Takeaway) || pool[0];
+  const issueDate = new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  let html = `<div class="mmt-issue"><span>The Masala Meter Review</span><span>${issueDate} · ${scored.length.toLocaleString("en-US")} films reviewed</span></div>`;
+
+  if (feat) {
+    const t = getMasalaTier(feat.GauthamScore);
+    const plat = mmtPlatformsOf(feat)[0];
+    const genres = String(feat.Genre || "").split(/[,/|]/).map(g => g.trim()).filter(Boolean).slice(0, 3);
+    html += `<button class="mmt-feat" onclick="${mmtOpenAttr(feat)}">
+      ${feat.PosterURL ? `<img class="mmt-feat-bg" src="${mmtEsc(feat.PosterURL)}" alt="">` : ""}
+      <span class="mmt-feat-pwrap"><span class="mmt-feat-poster">${mmtImg(feat)}${mmtRibbonHtml_(feat)}</span></span>
+      <span class="mmt-feat-body">
+        <span class="mmt-kicker">Featured review · Best of ${year}</span>
+        <span class="mmt-feat-title">${mmtEsc(feat.Title)}</span>
+        <span class="mmt-feat-by">${mmtEsc([feat.Language, feat.Year, feat.Director ? "Directed by " + feat.Director : ""].filter(Boolean).join(" · "))}</span>
+        ${feat.Takeaway ? `<span class="mmt-feat-tk">“${mmtEsc(feat.Takeaway)}”</span>` : ""}
+        ${t ? `<span class="mmt-feat-score"><b style="color:${t.color}">${feat.GauthamScore}</b><span><strong><small>${t.emoji}</small>${t.name}</strong><i>“${MMT_MEAN[t.name]}” · out of 100</i></span></span>` : ""}
+        ${genres.length ? `<span class="mmt-tags">${genres.map(g => `<span class="mmt-tag">${mmtEsc(g)}</span>`).join("")}</span>` : ""}
+        <span class="mmt-feat-cta"><span class="mmt-btn-gold">Read the full review</span>${plat ? `<span class="mmt-feat-plat">Streaming on <b>${mmtEsc(plat)}</b></span>` : ""}</span>
+      </span>
+    </button>`;
+  }
+
+  html += `<section class="mmt-sec">${mmtSecHead_("The Masala Meter key", `<span class="mmt-hint">Tap a tier to browse it</span>`)}
+    <div class="mmt-key">${MASALA_TIERS.map(t => {
+      const n = scored.filter(m => getTierFromScore(m.GauthamScore) === t.name).length;
+      return `<button onclick="mmtTierBrowse('${t.name}')" style="--t:${t.color}">
+        <span class="mmt-key-r">${MMT_RANGE[t.name]}</span>
+        <span class="mmt-key-n"><small>${t.emoji}</small>${t.name}</span>
+        <span class="mmt-key-m">“${MMT_MEAN[t.name]}” · ${n} films</span>
+      </button>`;
+    }).join("")}</div></section>`;
+
+  const th = allMovies.filter(m => !isComingSoon(m) && isNowInTheaters(m)).sort((a, b) => releaseKey(b) - releaseKey(a)).slice(0, 6);
+  const ns = allMovies.filter(isNewOnStreaming).sort((a, b) => streamingSinceKey(b) - streamingSinceKey(a)).slice(0, 6);
+  html += `<section class="mmt-sec mmt-two">
+    <div>${mmtSecHead_("Now in theaters", `<button class="mmt-link" onclick="mmtQuick('nowInTheatersBtn')">See all →</button>`)}
+      ${th.length ? th.map((m, i) => mmtNsRow_(m, i, true)).join("") : `<div class="mmt-empty">Nothing in theaters right now — check back soon.</div>`}
+    </div>
+    <div>${mmtSecHead_("New on streaming", `<button class="mmt-link" onclick="mmtQuick('newStreamBtn')">See all →</button>`)}
+      ${ns.length ? ns.map((m, i) => mmtNsRow_(m, i, false)).join("") : `<div class="mmt-empty">Nothing new on streaming right now — check back soon.</div>`}
+    </div></section>`;
+
+  html += `<section class="mmt-sec">${mmtSecHead_("Browse by language")}
+    <div class="mmt-langs">${MMT_LANGS.map(l => `<button onclick="mmtLangBrowse('${l}')"><b>${l}</b><span>${scored.filter(m => String(m.Language || "").trim() === l).length} films</span></button>`).join("")}</div></section>`;
+
+  html += `<section class="mmt-promos">
+    <button onclick="mmtGo('songs')" style="--c:#5BA8FF"><span class="mmt-eyebrow">Songs</span><b>Every scored hit song</b><span>Search songs directly and play them on Spotify or YouTube.</span></button>
+    <button onclick="mmtGo('games',{fresh:true})" style="--c:#10D96A"><span class="mmt-eyebrow">Masala Games</span><b>Charades, Higher or Lower, Face-off</b><span>Party games built from the whole catalog.</span></button>
+  </section>`;
+  el.innerHTML = html;
+}
+
+// ---- Top 10 ----
+function mmtRenderTop10() {
+  const el = document.getElementById("mmtTop10");
+  if (!el) return;
+  if (!allMovies.length) { el.innerHTML = `<div class="loading"><div class="spinner"></div>Loading movies...</div>`; return; }
+  el.innerHTML = `<h1 class="mmt-h1">Top 10 of ${top10Year()}</h1>
+    ${mmtLangTabs_(MMT.topLang, "mmtTopLang")}
+    <p class="mmt-sub">Ranked by Masala Meter score · tap a film for its review</p>
+    <div class="mmt-toplist mmt-toplist-box">${mmtTopRows_(MMT.topLang, false)}</div>`;
+}
+
+// ---- Browse: title, count, chip counts, "Show more" ----
+function mmtBrowseHead_(n) {
+  const q = (document.getElementById("searchInput")?.value || "").trim();
+  const lang = document.getElementById("langSelect")?.value || "all";
+  const plat = document.getElementById("platformSelect")?.value || "all";
+  let title = MMT_FILTER_TITLES[currentFilter] || currentFilter;
+  if (q) title = "Search results";
+  else if (currentFilter === "all" && plat !== "all") title = "On " + plat;
+  else if (currentFilter === "all" && lang !== "all") title = lang + " films";
+  if (!q && currentFilter === "all" && currentTierFilter !== "all") title = currentTierFilter;
+  const t = document.getElementById("mmtBrowseTitle");
+  const c = document.getElementById("mmtBrowseCount");
+  if (t) t.textContent = title;
+  if (c) c.textContent = n.toLocaleString("en-US") + (n === 1 ? " film" : " films");
+}
+function mmtCounts_() {
+  const set = (id, n) => { const e = document.getElementById(id); if (e) e.textContent = n ? String(n) : ""; };
+  set("mmtAllCount", allMovies.filter(m => !isComingSoon(m)).length);
+  set("mmtTheatersCount", allMovies.filter(m => !isComingSoon(m) && isNowInTheaters(m)).length);
+  const lc = document.getElementById("mmtListCount");
+  if (lc && mmEnabled()) lc.textContent = mmCount_("saved") || "";
+}
+function mmtShowMore() {
+  MMT.limit += MMT_PAGE;
+  MMT.more = true;
+  renderMovies(window._currentMovies || []);
+  MMT.more = false;
+}
+
+var mmtOrigRenderMovies = renderMovies;
+renderMovies = function (movies) {
+  movies = movies || [];
+  const sig = currentFilter + "|" + movies.length + "|" + (movies[0] ? movies[0].Title : "") + "|" + (movies[movies.length - 1] ? movies[movies.length - 1].Title : "");
+  if (!MMT.more && sig !== MMT.sig) MMT.limit = MMT_PAGE;
+  MMT.sig = sig;
+  const prevShown = MMT.more ? document.querySelectorAll("#moviesGrid .card").length : 0;
+  mmtOrigRenderMovies(movies.slice(0, MMT.limit));
+  window._currentMovies = movies; // card indexes still line up: the slice starts at 0
+  if (prevShown) document.querySelectorAll("#moviesGrid .card").forEach((c, i) => { if (i < prevShown) c.style.animation = "none"; });
+  const left = movies.length - Math.min(movies.length, MMT.limit);
+  const more = document.getElementById("mmtMore");
+  if (more) more.innerHTML = left > 0 ? `<button class="mmt-morebtn" onclick="mmtShowMore()">Show more films · ${left.toLocaleString("en-US")} left</button>` : "";
+  mmtBrowseHead_(movies.length);
+};
+
+var mmtOrigApplyMoviesData = applyMoviesData;
+applyMoviesData = function (data, fromCache) {
+  mmtOrigApplyMoviesData(data, fromCache);
+  mmtCounts_();
+  if (MMT.view === "home") mmtRenderHome();
+  else if (MMT.view === "top10") mmtRenderTop10();
+};
+
+var mmtOrigOpenMovie = openMovie;
+openMovie = function (index) {
+  const m = (window._currentMovies || allMovies)[index];
+  if (!m) return;
+  MMT.movie = m;
+  mmtOrigOpenMovie(index);
+  sharedLinkHandled = true; // the ?movie= set below must not re-open it on a later data refresh
+  try { history.replaceState(history.state, "", location.pathname + "?movie=" + encodeURIComponentStrict(m.Title) + location.hash); } catch (e) {}
+  const sc = document.querySelector("#modalContent .modal-scroll-region");
+  if (sc) sc.scrollTop = 0;
+  document.getElementById("modalContent").scrollTop = 0;
+};
+var mmtOrigCloseDetail = closeDetail;
+closeDetail = function () {
+  mmtOrigCloseDetail();
+  MMT.movie = null;
+  if (new URLSearchParams(location.search).has("movie")) {
+    try { history.replaceState(history.state, "", mmtCleanUrl_()); } catch (e) {}
+  }
+};
+// Back button closing the review: the entry it lands on has its own URL,
+// so just forget the movie.
+window.addEventListener("popstate", () => {
+  if (!document.getElementById("detailModal").classList.contains("open")) MMT.movie = null;
+});
+
+var mmtOrigUpdateButtons = mmUpdateButtons_;
+mmUpdateButtons_ = function () { mmtOrigUpdateButtons(); mmtCounts_(); };
+var mmtOrigOpenSongs = openSongs;
+openSongs = function () { mmtGo("songs"); };
+openAbout = function () {
+  document.getElementById("songDetailModal")?.classList.remove("open");
+  mmtScoreInfo();
+};
+var mmtOrigSearchEnter = searchEnter;
+searchEnter = function () {
+  mmtOrigSearchEnter();
+  if (MMT.view !== "browse") mmtGo("browse");
+};
+var mmtOrigAskMasalaMeter = askMasalaMeter;
+askMasalaMeter = function (question) {
+  if (MMT.view !== "browse") mmtGo("browse");
+  return mmtOrigAskMasalaMeter(question);
+};
+
+// Escape: the song popup first, then the review, then any other popup.
+// The Songs / Games / How-we-score pages are views now, so Escape leaves
+// them alone (the old handler would have "closed" them).
+window.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  const open = id => document.getElementById(id)?.classList.contains("open");
+  e.stopPropagation();
+  if (open("songDetailModal")) { document.getElementById("songDetailModal").classList.remove("open"); return; }
+  if (open("detailModal")) { closeDetail(); return; }
+  ["addModal", "addSongModal", "howToModal", "top10Modal"].forEach(id => document.getElementById(id)?.classList.remove("open"));
+  if (typeof closeRemindSheet_ === "function" && document.querySelector(".remind-sheet")) { try { closeRemindSheet_(); } catch (err) {} }
+}, true);
+
+function mmtBoot_() {
+  if (mmEnabled()) document.body.classList.add("mmt-app");
+  const page = document.getElementById("mmtPage");
+  ["aboutModal", "gamesModal", "songsModal"].forEach(id => { const el = document.getElementById(id); if (page && el) page.appendChild(el); });
+  document.body.setAttribute("data-mmt-view", "home");
+  document.body.setAttribute("data-mmt-nav", "home");
+  document.querySelectorAll("#mmtNav button, #mmtTabbar button").forEach(b => b.classList.toggle("on", b.dataset.v === "home"));
+  try { history.replaceState(Object.assign({}, history.state || {}, { mmtView: "home" }), "", location.href); } catch (e) {}
+  mmtRenderHome();
+}
+mmtBoot_();
+
 Promise.all([loadMovies(), loadSongs()]).then(handleSharedSongLink);
 
 // Keep an already-open tab from showing stale data indefinitely if a movie
@@ -5096,6 +6062,7 @@ if (!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.
   document.body.appendChild(cfBeacon);
 }
 </script>
+<nav class="mmt-tabbar" id="mmtTabbar" aria-label="Sections"><button data-v="home" onclick="mmtGo('home')"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button><button data-v="browse" onclick="mmtGo('browse')"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Browse</span></button><button data-v="top10" onclick="mmtGo('top10')"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg><span>Top 10</span></button><button data-v="songs" onclick="mmtGo('songs')"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></svg><span>Songs</span></button><button data-v="games" onclick="mmtGo('games')"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01M17.3 5H6.7a4 4 0 0 0-3.96 3.43l-.7 5A4 4 0 0 0 6 18c1 0 2-.5 2.6-1.3L10 15h4l1.4 1.7A3.3 3.3 0 0 0 18 18a4 4 0 0 0 3.96-4.57l-.7-5A4 4 0 0 0 17.3 5z"/></svg><span>Games</span></button></nav>
 <button id="toSearchBtn" class="to-search-btn" onclick="backToSearch()" aria-label="Back to search">↑ 🔍 Search</button>
 <script>
 // Floating "back to search" button: shows once the search box has scrolled
