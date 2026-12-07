@@ -2373,6 +2373,7 @@ let lastRenderedMoviesRaw = null;
 // refresh (below) doesn't redo them once the user's already looking at the page.
 let landingDefaultApplied = false;
 let sharedLinkHandled = false;
+let sharedOpenedEarly = ""; // title of a shared film opened from the cached copy, awaiting live data
 
 // fromCache: true for the instant local-storage preview render (see
 // loadMovies() below) — skips the two "right now" carousels, which stay on
@@ -2445,7 +2446,14 @@ function applyMoviesData(data, fromCache) {
   // exactly what caused a shared "Modha Rathri" link to open showing a
   // stale "Likely in Theaters" / score 71 even after the movie had long
   // since moved to Netflix with an updated score elsewhere on the site.
-  if (!fromCache && !sharedLinkHandled) {
+  // Shared link (?movie=Title): open the review straight away from the
+  // snapshot/cache copy, so the person who tapped the link isn't left
+  // waiting on the live backend (several seconds, longer on a cold start).
+  // When the live data lands, the open review is redrawn in place with it,
+  // so the score and streaming info are current — the reason this used to
+  // wait (a stale cached review, e.g. "Likely in Theaters" for a film that
+  // had moved to Netflix) is fixed by that refresh.
+  if (!sharedLinkHandled) {
     // If opened via a shared link (?movie=Title), open that movie's review.
     // Match against allMovies, then open by setting the current array so the
     // index lines up (openMovie reads from _currentMovies).
@@ -2461,7 +2469,44 @@ function applyMoviesData(data, fromCache) {
       // "The Philadelphia Story" (the "hi" inside "p-hi-ladelphia"), which
       // is exactly the false-positive this was reported for.
       if (!target) target = allMovies.find(m => String(m.Title||"").trim().toLowerCase().startsWith(want));
-      if (target) {
+      if (target && fromCache) {
+        if (!sharedOpenedEarly) {
+          sharedOpenedEarly = String(target.Title);
+          cameFromSharedLink = true;
+          const prev = window._currentMovies;
+          window._currentMovies = allMovies;
+          openMovie(allMovies.indexOf(target));
+          window._currentMovies = prev;
+          cameFromSharedLink = false;
+        }
+      } else if (target && sharedOpenedEarly) {
+        // Live data arrived: refresh the review that's already open (if the
+        // visitor is still on it) without adding another history entry or
+        // losing their scroll position.
+        sharedLinkHandled = true;
+        const modal = document.getElementById("detailModal");
+        const shownTitle = document.querySelector("#modalContent .modal-title")?.textContent || "";
+        if (modal.classList.contains("open") && shownTitle === sharedOpenedEarly) {
+          const region = document.querySelector("#modalContent .modal-scroll-region");
+          const box = document.getElementById("modalContent");
+          const y1 = region ? region.scrollTop : 0, y2 = box.scrollTop;
+          const realPush = history.pushState;
+          history.pushState = function () {};
+          const prev = window._currentMovies;
+          try {
+            cameFromSharedLink = true;
+            window._currentMovies = allMovies;
+            openMovie(allMovies.indexOf(target));
+          } finally {
+            history.pushState = realPush;
+            window._currentMovies = prev;
+            cameFromSharedLink = false;
+          }
+          const region2 = document.querySelector("#modalContent .modal-scroll-region");
+          if (region2) region2.scrollTop = y1;
+          box.scrollTop = y2;
+        }
+      } else if (target) {
         sharedLinkHandled = true;
         cameFromSharedLink = true;
         const allIdx = allMovies.indexOf(target);
@@ -4557,7 +4602,7 @@ function openMovie(index) {
   document.getElementById("modalContent").innerHTML=`
     <div class="modal-scroll-region">
     ${cameFromSharedLink ? `<div class="shared-link-banner" onclick="closeDetail(); document.getElementById('moviesGrid').scrollIntoView({behavior:'smooth'});">
-      🎬 This is one of 600+ movies on Masala Meter — <span class="shared-link-cta">tap to explore them all →</span>
+      🎬 This is one of ${Math.max(100, Math.floor(allMovies.length / 100) * 100)}+ movies on Masala Meter — <span class="shared-link-cta">tap to explore them all →</span>
     </div>` : ""}
     ${m.PosterURL
       ?`<div class="modal-poster-wrap"><img class="modal-poster" src="${m.PosterURL}" alt="${m.Title}"/><button class="modal-close" onclick="closeDetail()">✕</button></div>`
