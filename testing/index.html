@@ -1308,6 +1308,11 @@ footer.mmt-footer{text-align:left;padding:0;border-top:1px solid var(--n-l07);ma
 body[data-mmt-nav="home"] .mmt-tabbar [data-v="home"],body[data-mmt-nav="browse"] .mmt-tabbar [data-v="browse"],body[data-mmt-nav="top10"] .mmt-tabbar [data-v="top10"],
 body[data-mmt-nav="songs"] .mmt-tabbar [data-v="songs"],body[data-mmt-nav="games"] .mmt-tabbar [data-v="games"]{color:var(--n-on-gold);background:var(--n-gold);}
 @media (max-width:1099px){body{padding-bottom:calc(96px + env(safe-area-inset-bottom));}.simple-toast{bottom:calc(104px + env(safe-area-inset-bottom));}}
+/* iPhone: plain background (no blur) and touch-friendly buttons on the
+   tab bar, raised clear of Safari's bottom tap zone */
+.mmt-tabbar{backdrop-filter:none;-webkit-backdrop-filter:none;background:#151C2B;bottom:calc(12px + env(safe-area-inset-bottom));}
+.mmt-tabbar button{touch-action:manipulation;-webkit-user-select:none;user-select:none;}
+.mmt-tabbar svg,.mmt-tabbar span{pointer-events:none;}
 /* ---------- breakpoints ---------- */
 .mmt-desktop-only{display:none!important;}
 @media (min-width:1100px){
@@ -6011,6 +6016,30 @@ window.addEventListener("keydown", e => {
   if (typeof closeRemindSheet_ === "function" && document.querySelector(".remind-sheet")) { try { closeRemindSheet_(); } catch (err) {} }
 }, true);
 
+// Tab bar: react on the touch itself, so a tap is never lost on iPhone
+// (Safari can swallow the click a short tap on a fixed bottom bar
+// should make). A finger that moves (a scroll) doesn't count, and the
+// follow-up click is cancelled so a tab never fires twice.
+function mmtTabTouch_() {
+  const bar = document.getElementById("mmtTabbar");
+  if (!bar || bar.dataset.touch) return;
+  bar.dataset.touch = "1";
+  let start = null;
+  bar.addEventListener("touchstart", e => {
+    const t = e.touches[0];
+    start = { x: t.clientX, y: t.clientY, btn: e.target.closest("button") };
+  }, { passive: true });
+  bar.addEventListener("touchend", e => {
+    if (!start || !start.btn) return;
+    const t = e.changedTouches[0];
+    const moved = Math.abs(t.clientX - start.x) > 10 || Math.abs(t.clientY - start.y) > 10;
+    const btn = start.btn; start = null;
+    if (moved || !btn.dataset.v) return;
+    e.preventDefault();
+    mmtGo(btn.dataset.v);
+  });
+}
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mmtTabTouch_); else setTimeout(mmtTabTouch_, 0);
 function mmtBoot_() {
   if (mmEnabled()) document.body.classList.add("mmt-app");
   const page = document.getElementById("mmtPage");
