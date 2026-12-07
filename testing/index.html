@@ -1203,7 +1203,7 @@ body[data-mmt-nav="songs"] .mmt-tabbar [data-v="songs"],body[data-mmt-nav="games
 .mmt-barkey span{display:inline-flex;align-items:center;gap:5px;}
 .mmt-barkey i{width:8px;height:8px;border-radius:2px;}
 #detailModal .modal-actions{position:static;margin:0;flex:none;display:flex;gap:8px;padding:12px clamp(18px,3vw,30px) calc(12px + env(safe-area-inset-bottom));background:var(--n-modal);border-top:1px solid var(--n-l07);}
-#detailModal .modal-btn{height:46px;padding:0 18px;border-radius:14px;font:700 15px var(--n-sans);}
+#detailModal .modal-btn{height:46px;padding:0 18px;border-radius:14px;font:700 15px var(--n-sans);white-space:nowrap;flex:1 1 0;min-width:0;}
 #detailModal .modal-btn-share{background:var(--n-gold);color:var(--n-on-gold);border:0;}
 #detailModal .modal-btn-share:hover{background:var(--n-gold-h);color:var(--n-on-gold);}
 #detailModal .modal-btn-remind{background:transparent;color:var(--n-tx);border:1px solid var(--n-l16);}
@@ -1221,7 +1221,7 @@ body[data-mmt-nav="songs"] .mmt-tabbar [data-v="songs"],body[data-mmt-nav="games
 .mmt-inview#aboutModal .about-modal{max-width:760px;}
 .mmt-inview#gamesModal .about-modal{max-width:780px;}
 .modal-overlay.mmt-inview{padding:0!important;}
-.mmt-inview .about-modal{margin:0!important;}
+.mmt-inview .about-modal{margin:0!important;padding:0!important;}
 .mmt-inview .about-header{margin:0 0 16px;}
 .mmt-inview .about-header .modal-close{display:none;}
 .mmt-inview .about-title{margin:0;padding-top:12px;border-top:1px solid var(--n-gold);font:400 clamp(32px,4.6vw,52px)/1.05 var(--n-serif)!important;letter-spacing:-0.02em;color:var(--n-tx);flex:1;}
@@ -5048,7 +5048,7 @@ function openMovie(index) {
     </div>
       <div class="modal-actions">
         <button class="modal-btn modal-btn-share" onclick="shareMovie('${jsAttrEscape(m.Title)}', '${m.Year||''}')">↗ Share</button>
-        ${isNativeApp() ? `<button class="modal-btn modal-btn-remind" onclick="remindMeLater('${jsAttrEscape(m.Title)}')">⏰ Remind Me</button>` : ""}
+        ${isNativeApp() ? `<button class="modal-btn modal-btn-remind" onclick="remindMeLater('${jsAttrEscape(m.Title)}')">⏰ Remind me</button>` : ""}
         <button class="modal-btn modal-btn-secondary" onclick="closeDetail()" style="flex:1;">Close</button>
       </div>`;
   document.getElementById("detailModal").classList.add("open");
@@ -5962,6 +5962,8 @@ window.addEventListener("popstate", () => {
   if (!document.getElementById("detailModal").classList.contains("open")) MMT.movie = null;
 });
 
+var mmtOrigUpdateButtons = mmUpdateButtons_;
+mmUpdateButtons_ = function () { mmtOrigUpdateButtons(); mmtCounts_(); };
 var mmtOrigOpenSongs = openSongs;
 openSongs = function () { mmtGo("songs"); };
 openAbout = function () {
