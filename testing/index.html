@@ -5797,12 +5797,6 @@ function mmtRenderHome() {
   const year = mmtHomeYear_();
   const pool = scored.filter(m => parseInt(m.Year, 10) === year).sort(mmtByScore);
   const feat = pool.find(m => m.PosterURL && m.Takeaway) || pool[0];
-  const picks = [];
-  MMT_LANGS.forEach(l => {
-    const m = pool.find(x => x !== feat && String(x.Language || "").trim() === l && x.PosterURL);
-    if (m) picks.push(m);
-  });
-  picks.sort(mmtByScore);
   const issueDate = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
   let html = `<div class="mmt-issue"><span>The Masala Meter Review</span><span>${issueDate} · ${scored.length} films scored</span></div>`;
 
@@ -5823,19 +5817,6 @@ function mmtRenderHome() {
         <span class="mmt-feat-cta"><span class="mmt-btn-gold">Read the full review</span>${plat ? `<span class="mmt-feat-plat">Streaming on <b>${mmtEsc(plat)}</b></span>` : ""}</span>
       </span>
     </button>`;
-  }
-
-  if (picks.length) {
-    html += `<section class="mmt-sec">${mmtSecHead_(`Editor’s picks of ${year}`, `<button class="mmt-link" onclick="mmtGo('browse')">Browse all →</button>`)}
-      <div class="mmt-picks">${picks.slice(0, 4).map((m, i) => `<button class="mmt-pick" onclick="${mmtOpenAttr(m)}" style="animation-delay:${i * 0.06}s">
-        <span class="mmt-pick-poster">${mmtImg(m)}</span>
-        <span class="mmt-pick-body">
-          <span class="mmt-eyebrow">${mmtEsc(m.Language)} · ${mmtEsc(m.Year)}</span>
-          <span class="mmt-pick-title">${mmtEsc(m.Title)}</span>
-          ${m.Takeaway ? `<span class="mmt-pick-tk">${mmtEsc(m.Takeaway)}</span>` : ""}
-          <span class="mmt-pick-foot">${mmtPill(m)}<i>“${MMT_MEAN[getTierFromScore(m.GauthamScore)] || ""}”</i></span>
-        </span>
-      </button>`).join("")}</div></section>`;
   }
 
   html += `<section class="mmt-sec">${mmtSecHead_("The Masala Meter key", `<span class="mmt-hint">Tap a tier to browse it</span>`)}
