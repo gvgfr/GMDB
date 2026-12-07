@@ -4,5 +4,6 @@
 User-agent: *
 Disallow: /app/
 Disallow: /scripts/
+Disallow: /testing/
 
 Sitemap: https://masalameterratings.com/sitemap.xml
