@@ -836,6 +836,36 @@ footer span{color:var(--red);}
 .install-sheet-step b{color:var(--text);}
 .install-sheet-cta{width:100%;margin-top:14px;padding:12px;border-radius:8px;background:var(--red);color:white;border:none;font-size:14.5px;font-weight:700;cursor:pointer;}
 .install-sheet-cta:hover{background:var(--red2);}
+
+/* ===== Top search bar + bottom tab bar ===== */
+.mm-top{position:sticky;top:0;z-index:100;background:rgba(10,10,10,0.95);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--border);}
+.mm-top header{position:static;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:0;}
+.mm-top .search-wrap-outer{padding:0 1.5rem 12px;}
+.mm-top .search-wrap{max-width:720px;margin:0 auto;}
+.mm-spark{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:20px;line-height:1;z-index:1;pointer-events:none;filter:drop-shadow(0 0 6px rgba(255,210,74,0.55));}
+.mm-top .search-input{background:#1b1a24;border:2px solid #E9B44C;border-radius:16px;padding:14px 60px 14px 46px;font-size:16px;font-weight:600;color:#f0ede6;box-shadow:0 0 0 3px rgba(233,180,76,0.14),0 0 22px rgba(233,180,76,0.18);animation:none;}
+.mm-top .search-input:focus{border-color:#FFD24A;box-shadow:0 0 0 4px rgba(255,210,74,0.25),0 0 26px rgba(255,210,74,0.25);}
+.mm-top .search-input::placeholder{color:#f0ede6;opacity:.85;font-weight:700;}
+.mm-top .search-input:placeholder-shown{padding-right:60px;}
+.mm-top .search-icon{right:6px;height:40px;min-width:40px;border-radius:12px;background:#E9B44C;color:#1a1204;padding:0 10px;}
+.mm-top .search-icon:hover{background:#D49E35;}
+.mm-top .search-clear{right:54px;}
+.mm-top .search-wrap.ask-ready .search-icon{background:#E9B44C;color:#1a1204;border:0;box-shadow:none;border-radius:12px;padding:0 14px;}
+.mm-top .search-wrap.ask-ready .search-input{padding-right:120px;}
+.mm-top .search-wrap.ask-ready .search-clear{right:100px;}
+#toSearchBtn{display:none!important;}
+.mm-tabbar{display:none;position:fixed;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:110;grid-template-columns:repeat(5,1fr);gap:4px;padding:6px;border-radius:24px;background:#16161c;border:1px solid rgba(255,255,255,0.14);box-shadow:0 12px 32px rgba(0,0,0,0.55);}
+.mm-tabbar button{height:58px;border:0;border-radius:18px;background:none;color:#e6e2d9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:700 12.5px 'Inter',sans-serif;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none;}
+.mm-tabbar svg,.mm-tabbar span{pointer-events:none;}
+.mm-tabbar button.on{background:#E9B44C;color:#1a1204;}
+@media (max-width:1099px){
+  .mm-tabbar{display:grid;}
+  body{padding-bottom:calc(96px + env(safe-area-inset-bottom));}
+  .simple-toast,.add-toast{bottom:calc(104px + env(safe-area-inset-bottom));}
+}
+@media (max-width:640px){
+  .mm-top .search-wrap-outer{padding:0 12px 10px;}
+}
 </style>
 </head>
 <body>
@@ -860,6 +890,7 @@ footer span{color:var(--red);}
   <button class="install-sheet-cta" id="installSheetCta" style="display:none;" onclick="triggerNativeInstall()">Install App</button>
 </div>
 
+<div class="mm-top">
 <header>
   <div class="logo">Masala Meter<span><i class="logo-sub-full">Ratings · Indian Movie Recommendations</i><i class="logo-sub-short">Ratings · Indian Movies</i></span></div>
   <div class="header-actions">
@@ -869,6 +900,16 @@ footer span{color:var(--red);}
     <button class="btn btn-about" onclick="openAbout()"><span class="about-long">About Masala Meter</span><span class="about-short">About</span></button>
   </div>
 </header>
+<div class="search-wrap-outer">
+  <div class="search-wrap mm-topsearch">
+    <span class="mm-spark" aria-hidden="true">✨</span>
+    <input class="search-input" type="text" placeholder="Search a film, star, director — or ask for a pick" id="searchInput" oninput="handleSearchInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();searchEnter();}" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" name="movie-search-field"/>
+    <div id="suggestions" class="suggestions"></div>
+    <button class="search-clear" id="searchClear" onclick="clearSearch()" title="Clear search" aria-label="Clear search">✕</button>
+    <button class="search-icon" id="searchGo" onclick="searchEnter();" title="Search" aria-label="Search"><span class="search-ask-label">✨ Ask</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg></button>
+  </div>
+</div>
+</div>
 
 <div class="streaming-carousel-section top10-section" id="top10Section" style="display:none">
   <p class="streaming-carousel-label">🏆 Top 10 of <span id="top10Year"></span></p>
@@ -957,15 +998,6 @@ footer span{color:var(--red);}
     <button id="viewList" class="view-btn" onclick="setView('list')" title="List view" aria-label="List view">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="4" width="4" height="4" rx="1"/><rect x="9" y="5" width="12" height="2" rx="1"/><rect x="3" y="10" width="4" height="4" rx="1"/><rect x="9" y="11" width="12" height="2" rx="1"/><rect x="3" y="16" width="4" height="4" rx="1"/><rect x="9" y="17" width="12" height="2" rx="1"/></svg>
     </button>
-  </div>
-</div>
-
-<div class="search-wrap-outer">
-  <div class="search-wrap search-wrap-below-filters">
-    <input class="search-input" type="text" placeholder="Movie name, or ✨ ask for a pick" id="searchInput" oninput="handleSearchInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();searchEnter();}" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" name="movie-search-field"/>
-    <div id="suggestions" class="suggestions"></div>
-    <button class="search-clear" id="searchClear" onclick="clearSearch()" title="Clear search" aria-label="Clear search">✕</button>
-    <button class="search-icon" id="searchGo" onclick="searchEnter();" title="Search" aria-label="Search"><span class="search-ask-label">✨ Ask</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg></button>
   </div>
 </div>
 
@@ -3290,7 +3322,7 @@ function resetYearAndLanguage() {
 function scrollToFilters() {
   const el = document.getElementById("filtersBar");
   if (!el) return;
-  const headerEl = document.querySelector("header");
+  const headerEl = (document.querySelector(".mm-top") || document.querySelector("header"));
   const headerHeight = headerEl ? headerEl.offsetHeight : 60;
   const top = el.getBoundingClientRect().top + window.scrollY - headerHeight - 16;
   window.scrollTo({ top, behavior: "smooth" });
@@ -4026,7 +4058,7 @@ async function askMasalaMeter(question) {
   }
   // Leave room for the sticky header so the question line isn't hidden under it.
   const scrollToPanel = () => {
-    const header = document.querySelector("header");
+    const header = (document.querySelector(".mm-top") || document.querySelector("header"));
     const offset = (header ? header.getBoundingClientRect().height : 60) + 12;
     // Instant, once: a smooth scroll still running while the page changed
     // height (list hidden, picks arriving) kept the page drifting.
@@ -5096,6 +5128,56 @@ if (!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.
   document.body.appendChild(cfBeacon);
 }
 </script>
+<nav class="mm-tabbar" id="mmTabbar" aria-label="Sections">
+  <button data-v="home"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
+  <button data-v="browse"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Browse</span></button>
+  <button data-v="top10"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span>Top 10</span></button>
+  <button data-v="songs"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg><span>Songs</span></button>
+  <button data-v="games"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="16" cy="11.5" r=".8" fill="currentColor"/><circle cx="18" cy="13.5" r=".8" fill="currentColor"/></svg><span>Games</span></button>
+</nav>
+<script>
+// Bottom tab bar (phones and iPad). Home: back to the top. Browse: the
+// film database (filters + grid). Top 10: the Top 10 list. Songs/Games:
+// their pop-ups. Acts on finger-up so a tap is never lost on iPhone.
+(function () {
+  const bar = document.getElementById("mmTabbar");
+  function topOffset() { const t = document.querySelector(".mm-top"); return (t ? t.getBoundingClientRect().height : 60) + 12; }
+  function jump(el) { if (el) window.scrollTo({ top: Math.max(0, el.getBoundingClientRect().top + window.scrollY - topOffset()), behavior: "instant" }); }
+  function go(v) {
+    ["songsModal", "gamesModal", "top10Modal"].forEach(id => { if (v !== id.replace("Modal", "")) document.getElementById(id)?.classList.remove("open"); });
+    if (v === "home") window.scrollTo({ top: 0, behavior: "instant" });
+    else if (v === "browse") jump(document.getElementById("filtersBar"));
+    else if (v === "top10") openTop10((TOP10_LANGS[0] || {}).lang || "Tamil");
+    else if (v === "songs") openSongs();
+    else if (v === "games") openGames();
+    setTimeout(mark, 60);
+  }
+  function mark() {
+    const open = id => document.getElementById(id)?.classList.contains("open");
+    let v = "home";
+    if (open("songsModal")) v = "songs";
+    else if (open("gamesModal")) v = "games";
+    else if (open("top10Modal")) v = "top10";
+    else {
+      const f = document.getElementById("filtersBar");
+      if (f && f.getBoundingClientRect().top <= topOffset() + 40) v = "browse";
+    }
+    bar.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
+  }
+  let start = null;
+  bar.addEventListener("touchstart", e => { const t = e.touches[0]; start = { x: t.clientX, y: t.clientY, b: e.target.closest("button") }; }, { passive: true });
+  bar.addEventListener("touchend", e => {
+    const t = e.changedTouches[0], s0 = start; start = null;
+    if (!s0 || !s0.b || Math.abs(t.clientX - s0.x) > 10 || Math.abs(t.clientY - s0.y) > 10) return;
+    e.preventDefault(); go(s0.b.dataset.v);
+  });
+  bar.addEventListener("click", e => { const b = e.target.closest("button"); if (b) go(b.dataset.v); });
+  let ticking = false;
+  window.addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; mark(); }); } }, { passive: true });
+  document.addEventListener("click", () => setTimeout(mark, 80));
+  mark();
+})();
+</script>
 <button id="toSearchBtn" class="to-search-btn" onclick="backToSearch()" aria-label="Back to search">↑ 🔍 Search</button>
 <script>
 // Floating "back to search" button: shows once the search box has scrolled
@@ -5106,7 +5188,7 @@ function backToSearch() {
   // Jump instantly (a smooth scroll down a long list was slow, and on
   // iPhone the keyboard opening mid-scroll cancelled it — needing a 2nd tap),
   // then put the cursor in the box.
-  const header = document.querySelector("header");
+  const header = (document.querySelector(".mm-top") || document.querySelector("header"));
   const offset = (header ? header.getBoundingClientRect().height : 60) + 16;
   // "instant" overrides the page-wide CSS smooth scrolling, which made this
   // glide through thousands of pixels of movie cards.
