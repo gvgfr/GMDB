@@ -2528,7 +2528,11 @@ function askMasalaMeter_(rawQuestion, rawExclude) {
   const col = name => headers.indexOf(name);
   const cell = (row, c, max) => c < 0 ? "" : String(row[c] || "").replace(/\s+/g, " ").replace(/\|/g, "/").trim().slice(0, max || 2000);
   const cTitle = col("Title"), cYear = col("Year"), cLang = col("Language"), cScore = col("GauthamScore"),
-        cTake = col("Takeaway"), cGenre = col("Genre"), cReview = col("ReviewSummary"), cStory = col("Storyline");
+        cTake = col("Takeaway"), cGenre = col("Genre"), cReview = col("ReviewSummary"), cStory = col("Storyline"),
+        cDir = col("Director"), cCast = col("Cast"), cMusic = col("MusicDirector"), cRel = col("ReleaseDate"),
+        cStream = col("Streaming") >= 0 ? col("Streaming") : col("OTTInfo");
+  // Lead cast only (first 4 names) keeps the catalog small enough to send whole.
+  const leads = row => cell(row, cCast, 400).split(",").map(x => x.trim()).filter(Boolean).slice(0, 4).join(", ");
   const minScore = askMinScore_(question);
   const catalog = [];
   for (let r = 1; r < data.length; r++) {
@@ -2537,7 +2541,9 @@ function askMasalaMeter_(rawQuestion, rawExclude) {
     const score = Number(row[cScore]);
     if (!title || !(score > 0) || score < minScore) continue;
     const id = catalog.length;
-    const base = id + "|" + title.replace(/\|/g, "/") + "|" + cell(row, cYear) + "|" + cell(row, cLang) + "|" + cell(row, cGenre, 80) + "|" + score;
+    const rel = row[cRel] instanceof Date ? Utilities.formatDate(row[cRel], Session.getScriptTimeZone(), "yyyy-MM-dd") : cell(row, cRel, 10);
+    const base = id + "|" + title.replace(/\|/g, "/") + "|" + cell(row, cYear) + "|" + rel + "|" + cell(row, cLang) + "|" + cell(row, cGenre, 80) + "|" + score +
+      "|" + cell(row, cDir, 60) + "|" + leads(row) + "|" + cell(row, cMusic, 40) + "|" + cell(row, cStream, 60);
     catalog.push({
       title: title,
       year: String(row[cYear] || "").trim(),
@@ -2557,22 +2563,33 @@ function askMasalaMeter_(rawQuestion, rawExclude) {
 
 TODAY'S DATE is ${today}. "This year" means ${thisYear}, "last year" the year before, and "new", "recent" or "latest" means released in roughly the last few months. Use the catalog's year column for this, not your own sense of what's recent.
 
+FIRST, UNDERSTAND THE QUESTION. Visitors type fast on phones, in English, Tanglish or Hinglish, with spelling mistakes, missing letters, no spaces and shorthand. Work out what they mean before choosing anything:
+- Fix typos and transliteration variants of names and titles: "radika" = Radhika, "fahad fasil" = Fahadh Faasil, "vijay setupathi" = Vijay Sethupathi, "rahman" = A. R. Rahman, "kumbalangi nigts" = Kumbalangi Nights, "superdeluxe" = Super Deluxe. Match against the names and titles in the catalog below.
+- Shorthand and nicknames: "VJS" = Vijay Sethupathi, "SK" = Sivakarthikeyan, "Thalapathy" = Vijay, "Thala" = Ajith Kumar, "Superstar"/"Thalaivar" = Rajinikanth, "Ulaganayagan" = Kamal Haasan, "Lalettan" = Mohanlal, "Mammukka" = Mammootty, "SRK" = Shah Rukh Khan, "ARR" = A. R. Rahman, "Ilayaraja"/"Raja sir" = Ilaiyaraaja, "LCU" = Lokesh Kanagaraj's films, "Kollywood/Mollywood/Tollywood/Bollywood/Sandalwood" = Tamil/Malayalam/Telugu/Hindi/Kannada.
+- Moods and occasions: "something light", "date night", "with parents", "time pass", "mind-bending", "tearjerker", "mass entertainer", "slow burn", "for kids", "weekend binge". Translate them into what the film should be.
+- Words like "good", "best", "must watch", "underrated", "hidden gem" (well-scored but less famous), "new"/"latest" (released in the last few months by the date column), "old"/"classic" (before 2000), a year or decade, a streaming service (match the streaming column), or a Masala Meter tier name.
+- A person's name alone ("radika movies", "mani ratnam") means films with that actor or by that director or composer; match the director, cast and music columns.
+- A film title alone (even misspelt) means that film; return it as the first pick. "Like <film>" or "similar to <film>" means films similar to it, and then don't include that film.
+- If the question mixes several of these ("new tamil thriller on netflix with VJS"), every part must fit.
+
 Masala Meter tiers by score: Vera Level 85+, Semma 75-84, Paakkalam 65-74, Parava illa 50-64, Mokkai below 50.${minScore ? " The catalog below already contains only films scoring " + minScore + " or more, as the visitor asked." : ""}
 
-Be strict about fit. When the visitor asks for a genre or mood (romance, comedy, horror, thriller, family, feel-good...), a film counts only if that is what the film mainly IS, not if it merely has a love track, a funny scene or a "journey". If they name a language or year, it must match the language and year columns. If they name a film, don't recommend that same film.
+Be strict about fit. When the visitor asks for a genre or mood (romance, comedy, horror, thriller, family, feel-good...), a film counts only if that is what the film mainly IS, not if it merely has a love track, a funny scene or a "journey". If they name a language, year, person or streaming service, it must match those columns.
 Keep every word you write family-friendly: no profanity, slurs or sexual language, and never repeat crude words from the question. If the visitor asks for sexual, explicit or adult content, or the question isn't about choosing a film to watch, return no films and a polite one-line "intro" suggesting they ask about a mood, genre or language instead. Mature but mainstream requests (a dark, violent or intense thriller) are fine.
 ${exclude.length ? "\nThe visitor already saw these, so leave them out: " + exclude.join("; ") + "\n" : ""}`;
 
   try {
     // STEP 1 — shortlist from the whole catalog using genres + takeaway (cheap).
     const step1 = askGeminiJson_(shared + `
-STEP 1 of 2: shortlist. Each line below is: id|title|year|language|genres|Masala Meter score (0-100)|one-line takeaway.
-Use the genres, the takeaway and your own knowledge of the film. Don't rely on the genres column alone; it can be incomplete. Return up to 15 ids that MIGHT fit, best first (prefer higher scores when fits are similar). Return none if nothing could fit.
-Reply with JSON only: {"intro": "only if returning no ids: one short friendly sentence saying so", "ids": [12, 40]}
+STEP 1 of 2: shortlist. Each line below is: id|title|year|release date|language|genres|Masala Meter score (0-100)|director|lead cast|music|streaming (US)|one-line takeaway.
+Use every column, the takeaway and your own knowledge of the film. Don't rely on the genres column alone; it can be incomplete. Return up to 15 ids that MIGHT fit, best first (prefer higher scores when fits are similar, and newest first when they asked for new films). Return none only if nothing in the catalog could fit.
+"understood" is how you read the question, corrected and spelled out in a few plain words (e.g. "Films with Radhika Sarathkumar", "New Tamil thrillers on Netflix", "Films like Kumbalangi Nights").
+Reply with JSON only: {"understood": "...", "intro": "only if returning no ids: one short friendly sentence saying so", "ids": [12, 40]}
 
 CATALOG:
 ${catalog.map(c => c.line).join("\n")}`, 600);
     if (step1.error) return step1.error;
+    const understood = askIsBlocked_(String(step1.answer.understood || "")) ? "" : String(step1.answer.understood || "").slice(0, 120);
     const shortlist = [];
     (step1.answer.ids || []).forEach(n => {
       const c = catalog[Number(n)];
@@ -2580,13 +2597,13 @@ ${catalog.map(c => c.line).join("\n")}`, 600);
     });
     if (!shortlist.length) {
       const intro = String(step1.answer.intro || "").slice(0, 300);
-      return { ok: true, intro: askIsBlocked_(intro) ? "" : intro, picks: [] };
+      return { ok: true, understood: understood, intro: askIsBlocked_(intro) ? "" : intro, picks: [] };
     }
 
     // STEP 2 — read the actual Masala Meter review of each shortlisted film and decide.
     const step2 = askGeminiJson_(shared + `
 STEP 2 of 2: decide from our reviews. Below are the shortlisted films, each with Masala Meter's own REVIEW and STORY. Judge each film by what the review and story actually say it is, not by its title or genre tag. Keep only films that truly fit; drop the rest. 2 right picks beat 5 loose ones, and none is fine.
-For each pick, "why" is one short sentence on why it fits, based on the review.
+For each pick, "why" is one short sentence on why it fits, based on the review. If the visitor named a specific film (not "like" it), keep that film first.
 Reply with JSON only: {"intro": "one short friendly sentence that matches the picks (don't introduce yourself; don't say there are none if you list some)", "picks": [{"id": 12, "why": "..."}]}
 Give at most 5 picks, best first.
 
@@ -2604,7 +2621,7 @@ ${shortlist.map(c => c.full).join("\n\n")}`, 1200);
       return { title: c.title, year: c.year, why: askIsBlocked_(why) ? "" : why }; // drop wording that slipped past
     }).filter(Boolean).slice(0, 5);
     const intro = String(answer.intro || "").slice(0, 300);
-    return { ok: true, intro: askIsBlocked_(intro) ? "" : intro, picks: picks };
+    return { ok: true, understood: understood, intro: askIsBlocked_(intro) ? "" : intro, picks: picks };
   } catch (err) {
     Logger.log("askMasalaMeter_ failed: " + err);
     return { ok: false, error: "busy", detail: String(err).slice(0, 200) };
