@@ -845,6 +845,7 @@ footer span{color:var(--red);}
 .btn-top10:hover{background:rgba(233,180,76,0.22);}
 @media (min-width:1100px){.btn-top10{display:inline-block;}}
 @media (max-width:1099px){.header-actions .btn-songs,.header-actions .btn-games{display:none;}}
+.top10-modal{max-height:calc(100vh - 2rem);max-height:calc(100dvh - 2rem);overscroll-behavior:contain;}
 .top10-langs{display:flex;gap:6px;overflow-x:auto;margin:10px 0 12px;scrollbar-width:none;}
 .top10-langs::-webkit-scrollbar{display:none;}
 .top10-langs button{flex:none;height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,0.3);background:rgba(0,0,0,0.25);color:#fff;font:700 14px 'Inter',sans-serif;cursor:pointer;}
@@ -2373,6 +2374,7 @@ let lastRenderedMoviesRaw = null;
 // refresh (below) doesn't redo them once the user's already looking at the page.
 let landingDefaultApplied = false;
 let sharedLinkHandled = false;
+let sharedOpenedEarly = ""; // title of a shared film opened from the cached copy, awaiting live data
 
 // fromCache: true for the instant local-storage preview render (see
 // loadMovies() below) — skips the two "right now" carousels, which stay on
@@ -2445,7 +2447,14 @@ function applyMoviesData(data, fromCache) {
   // exactly what caused a shared "Modha Rathri" link to open showing a
   // stale "Likely in Theaters" / score 71 even after the movie had long
   // since moved to Netflix with an updated score elsewhere on the site.
-  if (!fromCache && !sharedLinkHandled) {
+  // Shared link (?movie=Title): open the review straight away from the
+  // snapshot/cache copy, so the person who tapped the link isn't left
+  // waiting on the live backend (several seconds, longer on a cold start).
+  // When the live data lands, the open review is redrawn in place with it,
+  // so the score and streaming info are current — the reason this used to
+  // wait (a stale cached review, e.g. "Likely in Theaters" for a film that
+  // had moved to Netflix) is fixed by that refresh.
+  if (!sharedLinkHandled) {
     // If opened via a shared link (?movie=Title), open that movie's review.
     // Match against allMovies, then open by setting the current array so the
     // index lines up (openMovie reads from _currentMovies).
@@ -2461,7 +2470,44 @@ function applyMoviesData(data, fromCache) {
       // "The Philadelphia Story" (the "hi" inside "p-hi-ladelphia"), which
       // is exactly the false-positive this was reported for.
       if (!target) target = allMovies.find(m => String(m.Title||"").trim().toLowerCase().startsWith(want));
-      if (target) {
+      if (target && fromCache) {
+        if (!sharedOpenedEarly) {
+          sharedOpenedEarly = String(target.Title);
+          cameFromSharedLink = true;
+          const prev = window._currentMovies;
+          window._currentMovies = allMovies;
+          openMovie(allMovies.indexOf(target));
+          window._currentMovies = prev;
+          cameFromSharedLink = false;
+        }
+      } else if (target && sharedOpenedEarly) {
+        // Live data arrived: refresh the review that's already open (if the
+        // visitor is still on it) without adding another history entry or
+        // losing their scroll position.
+        sharedLinkHandled = true;
+        const modal = document.getElementById("detailModal");
+        const shownTitle = document.querySelector("#modalContent .modal-title")?.textContent || "";
+        if (modal.classList.contains("open") && shownTitle === sharedOpenedEarly) {
+          const region = document.querySelector("#modalContent .modal-scroll-region");
+          const box = document.getElementById("modalContent");
+          const y1 = region ? region.scrollTop : 0, y2 = box.scrollTop;
+          const realPush = history.pushState;
+          history.pushState = function () {};
+          const prev = window._currentMovies;
+          try {
+            cameFromSharedLink = true;
+            window._currentMovies = allMovies;
+            openMovie(allMovies.indexOf(target));
+          } finally {
+            history.pushState = realPush;
+            window._currentMovies = prev;
+            cameFromSharedLink = false;
+          }
+          const region2 = document.querySelector("#modalContent .modal-scroll-region");
+          if (region2) region2.scrollTop = y1;
+          box.scrollTop = y2;
+        }
+      } else if (target) {
         sharedLinkHandled = true;
         cameFromSharedLink = true;
         const allIdx = allMovies.indexOf(target);
@@ -3957,14 +4003,20 @@ function localPlatformAnswer_(q) {
   if (!platform) return null;
   let rest = lower;
   platform.keys.concat([platform.label.toLowerCase()]).forEach(k => { rest = rest.split(k).join(" "); });
+  // A language is fine too: "new tamil on netflix", "hindi movies on prime".
+  const langMatch = rest.match(/\b(tamil|hindi|malayalam|telugu|kannada|english)\b/);
+  const lang = langMatch ? langMatch[1][0].toUpperCase() + langMatch[1].slice(1) : "";
+  if (lang) rest = rest.split(langMatch[1]).join(" ");
   rest = rest.replace(/[?!.,']/g, " ").replace(/\b(what|whats|what's|s|is|are|on|streaming|stream|now|right|today|new|latest|movies?|films?|show|me|the|in|us|uk|available|to|watch|list|of|all|good|best|top|video)\b/g, " ").trim();
   if (rest) return null; // there's more to the question than a service name
-  const onIt = allMovies.filter(m => Number(m.GauthamScore) > 0 && platform.keys.some(k => getPlatformLabel(m).toLowerCase().includes(k)));
-  if (!onIt.length) return { intro: `None of our reviewed movies are listed on ${platform.label} (${getSelectedRegion()}) right now.`, all: [] };
+  const onIt = allMovies.filter(m => Number(m.GauthamScore) > 0 && platform.keys.some(k => getPlatformLabel(m).toLowerCase().includes(k)) &&
+    (!lang || String(m.Language || "").trim() === lang));
+  const what = lang ? lang + " movies" : "movies";
+  if (!onIt.length) return { intro: `None of our reviewed ${what} are listed on ${platform.label} (${getSelectedRegion()}) right now.`, all: [] };
   const fresh = onIt.filter(isNewOnStreaming).sort((a, b) => String(b.StreamingSince || "").localeCompare(String(a.StreamingSince || ""))).slice(0, 2);
   const best = onIt.filter(m => fresh.indexOf(m) === -1).sort((a, b) => Number(b.GauthamScore) - Number(a.GauthamScore));
   return {
-    intro: `${onIt.length} of our reviewed movies are on ${platform.label} (${getSelectedRegion()}).${fresh.length ? " New arrivals first, then the best-rated:" : " The best-rated:"}`,
+    intro: `${onIt.length} of our reviewed ${what} are on ${platform.label} (${getSelectedRegion()}).${fresh.length ? " New arrivals first, then the best-rated:" : " The best-rated:"}`,
     // The whole ordered list: the first 5 show, "Show more" pages through the rest for free.
     all: fresh.map(m => ({ movie: m, why: "New on " + platform.label + "." + (m.Takeaway ? " " + m.Takeaway : "") }))
       .concat(best.map(m => ({ movie: m, why: m.Takeaway || "" })))
@@ -4557,7 +4609,7 @@ function openMovie(index) {
   document.getElementById("modalContent").innerHTML=`
     <div class="modal-scroll-region">
     ${cameFromSharedLink ? `<div class="shared-link-banner" onclick="closeDetail(); document.getElementById('moviesGrid').scrollIntoView({behavior:'smooth'});">
-      🎬 This is one of 600+ movies on Masala Meter — <span class="shared-link-cta">tap to explore them all →</span>
+      🎬 This is one of ${Math.max(100, Math.floor(allMovies.length / 100) * 100)}+ movies on Masala Meter — <span class="shared-link-cta">tap to explore them all →</span>
     </div>` : ""}
     ${m.PosterURL
       ?`<div class="modal-poster-wrap"><img class="modal-poster" src="${m.PosterURL}" alt="${m.Title}"/><button class="modal-close" onclick="closeDetail()">✕</button></div>`
