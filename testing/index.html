@@ -1287,6 +1287,20 @@ footer.mmt-footer{text-align:left;padding:0;border-top:1px solid var(--n-l07);ma
 .tribute-banner{background:var(--n-s3);border-bottom:1px solid var(--n-l10);color:var(--n-body);}
 .mm-offline{background:#2a2108;color:#FFE27A;}
 
+
+.mmt-tagdemo{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;}
+.mmt-tagdemo span{font:800 12px var(--n-sans);padding:5px 10px;border-radius:4px;}
+.mmt-tagdemo-ns{background:#1DD3B0;color:#04241d;}.mmt-tagdemo-cs{background:#FFB020;color:#3d2a06;}.mmt-tagdemo-th{background:rgba(229,32,32,0.92);color:#fff;border-radius:18px!important;}
+/* Add to Home Screen sheet */
+.install-sheet-backdrop{background:rgba(0,0,0,0.7);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
+.install-sheet{background:var(--n-modal);border-top:1px solid rgba(255,255,255,0.08);border-radius:24px 24px 0 0;animation:mmSheet .45s var(--n-ease) both;}
+.install-sheet-handle{background:var(--n-handle);opacity:1;}
+.install-sheet-close{background:rgba(255,255,255,0.09);color:var(--n-tx);border-radius:999px;}
+.install-sheet-title{font:400 20px/1.2 var(--n-serif);color:var(--n-tx);}
+.install-sheet-sub{color:var(--n-tx2);font-size:13px;}
+.install-sheet-step{color:var(--n-body);font-size:15px;}
+.install-sheet-step-num{background:rgba(233,180,76,0.16);color:var(--n-gold);}
+.install-sheet-cta{background:var(--n-gold)!important;color:var(--n-on-gold)!important;border-radius:16px!important;font:700 16px var(--n-sans)!important;box-shadow:none!important;}
 /* ---------- breakpoints ---------- */
 .mmt-desktop-only{display:none!important;}
 @media (min-width:1100px){
@@ -1597,6 +1611,12 @@ footer.mmt-footer{text-align:left;padding:0;border-top:1px solid var(--n-l07);ma
         <span class="conf-badge tier-mokkai">Low</span>
         <span style="font-size:15px;color:var(--text)">Limited critic coverage</span>
       </div>
+    </div>
+
+    <div class="about-section">
+      <p class="about-section-label">Tags on the posters</p>
+      <div class="mmt-tagdemo"><span class="mmt-tagdemo-ns">New to Stream</span><span class="mmt-tagdemo-cs">Releasing Soon</span><span class="mmt-tagdemo-th">🎬 Now in Theaters</span></div>
+      <p style="font-size:15px;color:var(--text);line-height:1.7;"><b>New to Stream</b>: landed on a streaming service in the last 8 weeks. <b>Releasing Soon</b>: a confirmed future release, not scored yet. <b>Now in Theaters</b>: a recent release with a confirmed US theatrical run.</p>
     </div>
 
     <div class="about-section">
@@ -5578,7 +5598,7 @@ setTimeout(initInstallBanner, 1500);
 // =============================================
 var MMT = { view: "home", limit: 36, sig: "", more: false, homeLang: "Tamil", topLang: "Tamil", movie: null };
 var MMT_PAGE = 36;
-var MMT_LANGS = ["Tamil", "Malayalam", "Telugu", "Hindi", "Kannada", "English"];
+var MMT_LANGS = ["Tamil", "Hindi", "Malayalam", "Telugu", "Kannada", "English"];
 var MMT_MEAN = { "Vera Level": "On another level", "Semma": "Awesome", "Paakkalam": "Watchable", "Parava illa": "Not bad", "Mokkai": "Lame" };
 var MMT_RANGE = { "Vera Level": "85–100", "Semma": "75–84", "Paakkalam": "65–74", "Parava illa": "50–64", "Mokkai": "Below 50" };
 var MMT_TIER_BG = { "Vera Level": "rgba(16,217,106,0.16)", "Semma": "rgba(91,168,255,0.18)", "Paakkalam": "rgba(124,92,252,0.24)", "Parava illa": "rgba(255,176,32,0.18)", "Mokkai": "rgba(255,92,122,0.18)" };
@@ -5810,8 +5830,8 @@ function mmtRenderHome() {
   const year = mmtHomeYear_();
   const pool = scored.filter(m => parseInt(m.Year, 10) === year).sort(mmtByScore);
   const feat = pool.find(m => m.PosterURL && m.Takeaway) || pool[0];
-  const issueDate = new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-  let html = `<div class="mmt-issue"><span>The Masala Meter Review</span><span>${issueDate} · ${scored.length} films scored</span></div>`;
+  const issueDate = new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  let html = `<div class="mmt-issue"><span>The Masala Meter Review</span><span>${issueDate} · ${scored.length.toLocaleString("en-US")} films reviewed</span></div>`;
 
   if (feat) {
     const t = getMasalaTier(feat.GauthamScore);
@@ -6095,7 +6115,7 @@ function backToSearch() {
 // no AI calls, no server, works offline in the app too.
 // =============================================
 var GM = { view: "hub", lang: "All", era: "any", easy: true };
-var GM_LANGS = ["All", "Tamil", "Telugu", "Malayalam", "Hindi", "Kannada"];
+var GM_LANGS = ["All", "Tamil", "Telugu", "Malayalam", "Hindi", "Kannada", "English"];
 var GM_ERAS = [["any", "Any era"], ["classic", "Before 2000"], ["2000s", "2000s"], ["2010s", "2010 onwards"]];
 
 function gmEsc(s) { return escapeAskHtml_(String(s == null ? "" : s)); }
