@@ -1372,7 +1372,7 @@ const KNOWN_PLATFORMS = [
   { keys:["sony","liv"], label:"SonyLIV", color:"#FFFFFF", url:t=>`https://www.sonyliv.com/search?searchTerm=${encodeURIComponent(t)}` },
   { keys:["aha"], label:"aha", color:"#FF7E00", url:t=>`https://www.aha.video/search?q=${encodeURIComponent(t)}` },
   { keys:["jiocinema","jio"], label:"JioCinema", color:"#A020F0", url:t=>`https://www.jiocinema.com/search/${encodeURIComponent(t)}` },
-  { keys:["hulu"], label:"Hulu", color:"#1CE783", url:t=>`https://www.hulu.com/search?q=${encodeURIComponent(t)}` },
+  { keys:["hulu"], label:"Hulu", color:"#1CE783", url:t=>`https://www.google.com/search?q=${encodeURIComponent(t + " site:hulu.com")}` }, // hulu.com/search ignores ?q=, so find the film's own Hulu page
   { keys:["youtube"], label:"YouTube", color:"#FF0000", url:t=>`https://www.youtube.com/results?search_query=${encodeURIComponent(t+" full movie")}` },
   { keys:["bbc iplayer","iplayer"], label:"BBC iPlayer", color:"#FF4C98", url:t=>`https://www.bbc.co.uk/iplayer/search?q=${encodeURIComponent(t)}` },
   { keys:["itvx"], label:"ITVX", color:"#FF0055", url:t=>`https://www.itv.com/watch?q=${encodeURIComponent(t)}` },
@@ -4009,14 +4009,39 @@ function localPlatformAnswer_(q) {
   if (lang) rest = rest.split(langMatch[1]).join(" ");
   rest = rest.replace(/[?!.,']/g, " ").replace(/\b(what|whats|what's|s|is|are|on|streaming|stream|now|right|today|new|latest|movies?|films?|show|me|the|in|us|uk|available|to|watch|list|of|all|good|best|top|video)\b/g, " ").trim();
   if (rest) return null; // there's more to the question than a service name
+  const wantsNew = /\b(new|newest|latest|recent|recently|just)\b/.test(lower);
   const onIt = allMovies.filter(m => Number(m.GauthamScore) > 0 && platform.keys.some(k => getPlatformLabel(m).toLowerCase().includes(k)) &&
     (!lang || String(m.Language || "").trim() === lang));
   const what = lang ? lang + " movies" : "movies";
   if (!onIt.length) return { intro: `None of our reviewed ${what} are listed on ${platform.label} (${getSelectedRegion()}) right now.`, all: [] };
-  const fresh = onIt.filter(isNewOnStreaming).sort((a, b) => String(b.StreamingSince || "").localeCompare(String(a.StreamingSince || ""))).slice(0, 2);
+  const region = getSelectedRegion();
+  const byArrival = (a, b) => streamingSinceKey(b) - streamingSinceKey(a);
+  if (wantsNew) {
+    // "new tamil on netflix": what arrived on the service in the last
+    // 3 months, newest first. (StreamingSince is the day it landed there;
+    // without one, the release date stands in.)
+    const cutoff = Date.now() - 90 * 86400000;
+    const arrived = m => {
+      const since = new Date(m.StreamingSince || m.Streamingsince || "").getTime();
+      if (!isNaN(since)) return since >= cutoff;
+      const rel = new Date(m.ReleaseDate || "").getTime();
+      return !isNaN(rel) && rel >= cutoff;
+    };
+    const recent = onIt.filter(arrived).sort(byArrival);
+    if (recent.length) return {
+      intro: `${recent.length} ${what} arrived on ${platform.label} (${region}) in the last 3 months. Newest first:`,
+      all: recent.map(m => ({ movie: m, why: (m.Takeaway || "") }))
+    };
+    const latest = onIt.slice().sort(byArrival);
+    return {
+      intro: `No ${what} arrived on ${platform.label} (${region}) in the last 3 months. The most recent ones there:`,
+      all: latest.map(m => ({ movie: m, why: m.Takeaway || "" }))
+    };
+  }
+  const fresh = onIt.filter(isNewOnStreaming).sort(byArrival);
   const best = onIt.filter(m => fresh.indexOf(m) === -1).sort((a, b) => Number(b.GauthamScore) - Number(a.GauthamScore));
   return {
-    intro: `${onIt.length} of our reviewed ${what} are on ${platform.label} (${getSelectedRegion()}).${fresh.length ? " New arrivals first, then the best-rated:" : " The best-rated:"}`,
+    intro: `${onIt.length} of our reviewed ${what} are on ${platform.label} (${region}).${fresh.length ? " New arrivals first, then the best-rated:" : " The best-rated:"}`,
     // The whole ordered list: the first 5 show, "Show more" pages through the rest for free.
     all: fresh.map(m => ({ movie: m, why: "New on " + platform.label + "." + (m.Takeaway ? " " + m.Takeaway : "") }))
       .concat(best.map(m => ({ movie: m, why: m.Takeaway || "" })))
@@ -4127,6 +4152,161 @@ async function fetchAskAnswerOnce_(question, exclude) {
   }
 }
 
+// Backup answer when the AI can't be reached (or today's AI limit is used
+// up): reads the question for a language, genre/mood, streaming service,
+// year and "good/best"-type words, and lists the best-scored films in the
+// catalog that match. A vague question gets the best recent films.
+const ASK_GENRE_WORDS = [
+  [/\b(thrillers?|thrilling|suspense|gripping|edge of (my|the) seat)\b/, "Thriller"],
+  [/\b(comed(y|ies)|funny|comic|laugh\w*|hilarious|light[- ]hearted)\b/, "Comedy"],
+  [/\b(romance|romantic|love stor(y|ies)|rom[- ]?com)\b/, "Romance"],
+  [/\b(horror|scary|ghost|haunted)\b/, "Horror"],
+  [/\b(action|mass|fight\w*)\b/, "Action"],
+  [/\b(crime|gangsters?|heist)\b/, "Crime"],
+  [/\b(mystery|mysteries|whodunn?it|investigation|detective)\b/, "Mystery"],
+  [/\b(family|feel[- ]?good|wholesome|kids?)\b/, "Family"],
+  [/\b(fantasy|magic\w*|myth\w*)\b/, "Fantasy"],
+  [/\b(sci[- ]?fi|science fiction|space|time travel)\b/, "Science Fiction"],
+  [/\b(war|army|soldiers?)\b/, "War"],
+  [/\b(histor(y|ical)|period|biopic|biograph\w*)\b/, "History"],
+  [/\b(adventure\w*)\b/, "Adventure"],
+  [/\b(music(al)?)\b/, "Music"],
+  [/\b(animat\w*|cartoon)\b/, "Animation"],
+  [/\b(drama|emotional|tear[- ]?jerker|touching)\b/, "Drama"]
+];
+function localSmartAnswer_(question) {
+  const q = " " + String(question || "").toLowerCase() + " ";
+  const langM = q.match(/\b(tamil|hindi|malayalam|telugu|kannada|english|bollywood|kollywood|mollywood|tollywood|sandalwood)\b/);
+  const langMap = { bollywood: "Hindi", kollywood: "Tamil", mollywood: "Malayalam", tollywood: "Telugu", sandalwood: "Kannada" };
+  const lang = langM ? (langMap[langM[1]] || langM[1][0].toUpperCase() + langM[1].slice(1)) : "";
+  const genres = ASK_GENRE_WORDS.filter(([re]) => re.test(q)).map(([, g]) => g);
+  const platform = KNOWN_PLATFORMS.find(p => p.keys.some(k => new RegExp("\\b" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b").test(q)));
+  const thisYear = new Date().getFullYear();
+  const yearM = q.match(/\b(19[5-9]\d|20[0-4]\d)\b/);
+  const decadeM = q.match(/\b(19[5-9]0|20[0-4]0)'?s\b|\b([5-9]0)'?s\b/);
+  let yearFrom = 0, yearTo = 9999, wantsNew = false, lastSixMonths = false;
+  if (decadeM) { const d = decadeM[1] ? Number(decadeM[1]) : 1900 + Number(decadeM[2]); yearFrom = d; yearTo = d + 9; }
+  else if (yearM) { yearFrom = yearTo = Number(yearM[1]); }
+  else if (/\bthis year\b/.test(q)) { yearFrom = yearTo = thisYear; }
+  else if (/\blast year\b/.test(q)) { yearFrom = yearTo = thisYear - 1; }
+  else if (/\b(new|newest|latest|recent|recently)\b/.test(q)) { yearFrom = thisYear - 1; wantsNew = true; }
+  else if (/\b(old|classic|classics|retro|evergreen)\b/.test(q)) { yearTo = 1999; }
+  let minScore = 0;
+  ASK_TIER_WORDS_.forEach(([re, sc]) => { if (re.test(q)) minScore = Math.max(minScore, sc); });
+  if (!minScore && /\b(good|great|best|top|must|worth|recommend\w*|favou?rite|watchable)\b/.test(q)) minScore = 70;
+  if (!lang && !genres.length && !platform && yearFrom === 0 && yearTo === 9999 && !minScore) {
+    // Nothing to narrow by ("what should I watch tonight?"): recent, well-scored films.
+    const recent = allMovies.filter(m => Number(m.GauthamScore) >= 75 && !isComingSoon(m) && (parseInt(m.Year, 10) || 0) >= thisYear - 1)
+      .sort((a, b) => Number(b.GauthamScore) - Number(a.GauthamScore));
+    if (!recent.length) return null;
+    return { intro: `Here are the best films of ${thisYear - 1}–${thisYear} we've reviewed (${recent.length}):`, all: recent.map(m => ({ movie: m, why: m.Takeaway || "" })) };
+  }
+
+  const matches = allMovies.filter(m => {
+    const sc = Number(m.GauthamScore);
+    if (!(sc > 0) || isComingSoon(m) || sc < minScore) return false;
+    if (lang && String(m.Language || "").trim() !== lang) return false;
+    const y = parseInt(m.Year, 10) || 0;
+    if (y < yearFrom || y > yearTo) return false;
+    if (platform && !platform.keys.some(k => getPlatformLabel(m).toLowerCase().includes(k))) return false;
+    const g = String(m.Genre || "");
+    return genres.every(x => g.indexOf(x) !== -1);
+  }).sort((a, b) => (Number(b.GauthamScore) - Number(a.GauthamScore)) || ((parseInt(b.Year, 10) || 0) - (parseInt(a.Year, 10) || 0)));
+  if (wantsNew) {
+    // "new …": released in the last 6 months when there are any, newest first.
+    const cutoff = Date.now() - 182 * 86400000;
+    const recent = matches.filter(m => { const t = new Date(m.ReleaseDate || "").getTime(); return !isNaN(t) && t >= cutoff; });
+    if (recent.length) { matches.length = 0; recent.forEach(m => matches.push(m)); lastSixMonths = true; }
+    matches.sort((a, b) => releaseKey(b) - releaseKey(a));
+  }
+
+  const bits = [];
+  if (minScore >= 70) bits.push("top-rated");
+  if (lang) bits.push(lang);
+  if (genres.length) bits.push(genres.map(g => g.toLowerCase()).join(" / "));
+  bits.push("films");
+  if (platform) bits.push("on " + platform.label);
+  if (yearFrom === yearTo) bits.push("from " + yearFrom);
+  else if (yearFrom && yearTo !== 9999) bits.push("from the " + yearFrom + "s");
+  else if (yearFrom && !wantsNew) bits.push("from " + yearFrom + " on");
+  else if (yearTo !== 9999) bits.push("before " + (yearTo + 1));
+  const what = bits.join(" ");
+  if (!matches.length) return { intro: `No ${what} in our reviews yet — try a different mood, language or year.`, all: [] };
+  return {
+    intro: wantsNew
+      ? `Here are the ${what} ${lastSixMonths ? "released in the last 6 months" : "from " + yearFrom + " on"} we've reviewed, newest first (${matches.length}):`
+      : `Here are the ${what} we've reviewed, best first (${matches.length}):`,
+    all: matches.map(m => ({ movie: m, why: m.Takeaway || "" }))
+  };
+}
+const ASK_TIER_WORDS_ = [[/\bvera level\b/, 85], [/\bsemma\b/, 75], [/\bpa+k+alam\b/, 65], [/\bparava ?illa\b|\bparavala\b/, 50]];
+function showLocalAnswer_(question, local, note) {
+  askState = { question, local: local.all, shown: [] };
+  const intro = (note ? note + " " : "") + local.intro;
+  if (!local.all.length) { renderAskPanel_(question, `<div class="ask-intro">${escapeAskHtml_(intro)}</div>`); return; }
+  renderAskPicks_(question, intro, local.all.slice(0, ASK_PAGE_SIZE));
+}
+
+// "radika movies", "vijay sethupathi films", "mani ratnam": a person's
+// name (cast or director) answered straight from the catalog, no AI.
+// Names are matched loosely, the way people type them: "radika" finds
+// Radhika and Radikaa (dh/d, aa/a, ee/i…) and one typo is forgiven.
+function askNameKey_(w) {
+  return String(w || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .replace(/[^a-z]/g, "").replace(/([bcdgjkpt])h/g, "$1").replace(/aa+/g, "a").replace(/ee+/g, "i")
+    .replace(/oo+/g, "u").replace(/ii+/g, "i").replace(/(.)\1+/g, "$1");
+}
+function askNameWordMatch_(a, b) {
+  if (a === b) return true;
+  if (a.length < 4 || b.length < 4) return false;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  // one edit apart
+  let i = 0, j = 0, edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}
+let askPeople_ = null;
+function localPersonAnswer_(question) {
+  const words = String(question || "").toLowerCase().replace(/[^a-z\s.']/g, " ").split(/\s+/)
+    .filter(w => w && !/^(movies?|films?|of|starring|with|by|directed|director|actor|actress|hero|heroine|all|best|top|good|the|and|in|acted|show|me|list|from|new|latest|old)$/.test(w))
+    .map(askNameKey_).filter(Boolean);
+  if (!words.length || words.length > 3) return null;
+  if (!askPeople_ || askPeople_.n !== allMovies.length) {
+    const map = {};
+    allMovies.forEach(m => {
+      String(m.Cast || "").split(",").map(x => x.trim()).filter(Boolean).forEach(n => { (map[n] = map[n] || { cast: [], dir: [] }).cast.push(m); });
+      String(m.Director || "").split(/,|&| and /).map(x => x.trim()).filter(Boolean).forEach(n => { (map[n] = map[n] || { cast: [], dir: [] }).dir.push(m); });
+    });
+    askPeople_ = { n: allMovies.length, list: Object.keys(map).map(name => ({ name, keys: name.split(/[\s.]+/).map(askNameKey_).filter(Boolean), films: map[name] })) };
+  }
+  // Every typed word must match a word of the same person's name.
+  let people = askPeople_.list.filter(p => words.every(w => p.keys.some(k => askNameWordMatch_(w, k))));
+  // Spelling variants that match exactly (Radhika, Radikaa for "radika")
+  // beat names that are only a typo away (Rasika).
+  const exact = people.filter(p => words.every(w => p.keys.indexOf(w) !== -1));
+  if (exact.length) people = exact;
+  if (!people.length) return null;
+  // Too vague (one common word matching dozens of people) — leave it to search/AI.
+  if (people.length > 12) return null;
+  const seen = new Set(), all = [];
+  people.forEach(p => p.films.cast.concat(p.films.dir).forEach(m => {
+    if (seen.has(m) || !(Number(m.GauthamScore) > 0) || isComingSoon(m)) return;
+    seen.add(m);
+    const role = p.films.dir.indexOf(m) !== -1 ? "Directed by " + p.name : "With " + p.name;
+    all.push({ movie: m, why: role + "." + (m.Takeaway ? " " + m.Takeaway : "") });
+  }));
+  if (!all.length) return null;
+  all.sort((a, b) => Number(b.movie.GauthamScore) - Number(a.movie.GauthamScore));
+  // Name the people who appear most, at most 4.
+  const names = people.slice().sort((a, b) => (b.films.cast.length + b.films.dir.length) - (a.films.cast.length + a.films.dir.length)).map(p => p.name);
+  const shown = names.length > 4 ? names.slice(0, 4).join(", ") + " and others" : names.length > 1 ? names.slice(0, -1).join(", ") + " or " + names[names.length - 1] : names[0];
+  return { intro: `${all.length} film${all.length === 1 ? "" : "s"} with ${shown} in our reviews, best first:`, all };
+}
+
 async function askMasalaMeter(question) {
   question = String(question || "").replace(/\s+/g, " ").trim().slice(0, 200);
   if (!question) return;
@@ -4145,7 +4325,7 @@ async function askMasalaMeter(question) {
     window.scrollTo({ top: Math.max(0, panel.getBoundingClientRect().top + window.scrollY - offset), behavior: "instant" });
   };
 
-  const local = localPlatformAnswer_(question);
+  const local = localPlatformAnswer_(question) || localPersonAnswer_(question);
   if (local) {
     askState = { question, local: local.all, shown: [] };
     if (!local.all.length) { renderAskPanel_(question, `<div class="ask-intro">${escapeAskHtml_(local.intro)}</div>`); scrollToPanel(); return; }
@@ -4154,6 +4334,8 @@ async function askMasalaMeter(question) {
   }
 
   if (!askDeviceCountOk_()) {
+    const smart = localSmartAnswer_(question);
+    if (smart) { showLocalAnswer_(question, smart, "You've used today's AI picks, so these come straight from our reviews."); scrollToPanel(); return; }
     renderAskPanel_(question, `<div class="ask-intro">You've asked a lot today — try again tomorrow, or browse and search the movies below.</div>`);
     scrollToPanel(); return;
   }
@@ -4162,6 +4344,12 @@ async function askMasalaMeter(question) {
   scrollToPanel();
   const data = await fetchAskAnswer_(question);
   askState.loading = false;
+  if (!data.ok && !data.blocked) {
+    // The AI is unavailable (or out of answers for today): answer from the
+    // catalog instead of leaving the visitor with nothing.
+    const smart = localSmartAnswer_(question);
+    if (smart) { showLocalAnswer_(question, smart, "Our AI is busy, so these come straight from our reviews."); return; }
+  }
   if (!data.ok) {
     const retry = data.blocked ? "" : `<button class="ask-more" onclick="askMasalaMeter('${jsAttrEscape(question)}')">↻ Try again</button>`;
     renderAskPanel_(data.blocked ? "" : question, `<div class="ask-intro">${escapeAskHtml_(data.message)}</div>${retry}`);
