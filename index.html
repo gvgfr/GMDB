@@ -4127,6 +4127,92 @@ async function fetchAskAnswerOnce_(question, exclude) {
   }
 }
 
+// Backup answer when the AI can't be reached (or today's AI limit is used
+// up): reads the question for a language, genre/mood, streaming service,
+// year and "good/best"-type words, and lists the best-scored films in the
+// catalog that match. A vague question gets the best recent films.
+const ASK_GENRE_WORDS = [
+  [/\b(thrillers?|thrilling|suspense|gripping|edge of (my|the) seat)\b/, "Thriller"],
+  [/\b(comed(y|ies)|funny|comic|laugh\w*|hilarious|light[- ]hearted)\b/, "Comedy"],
+  [/\b(romance|romantic|love stor(y|ies)|rom[- ]?com)\b/, "Romance"],
+  [/\b(horror|scary|ghost|haunted)\b/, "Horror"],
+  [/\b(action|mass|fight\w*)\b/, "Action"],
+  [/\b(crime|gangsters?|heist)\b/, "Crime"],
+  [/\b(mystery|mysteries|whodunn?it|investigation|detective)\b/, "Mystery"],
+  [/\b(family|feel[- ]?good|wholesome|kids?)\b/, "Family"],
+  [/\b(fantasy|magic\w*|myth\w*)\b/, "Fantasy"],
+  [/\b(sci[- ]?fi|science fiction|space|time travel)\b/, "Science Fiction"],
+  [/\b(war|army|soldiers?)\b/, "War"],
+  [/\b(histor(y|ical)|period|biopic|biograph\w*)\b/, "History"],
+  [/\b(adventure\w*)\b/, "Adventure"],
+  [/\b(music(al)?)\b/, "Music"],
+  [/\b(animat\w*|cartoon)\b/, "Animation"],
+  [/\b(drama|emotional|tear[- ]?jerker|touching)\b/, "Drama"]
+];
+function localSmartAnswer_(question) {
+  const q = " " + String(question || "").toLowerCase() + " ";
+  const langM = q.match(/\b(tamil|hindi|malayalam|telugu|kannada|english|bollywood|kollywood|mollywood|tollywood|sandalwood)\b/);
+  const langMap = { bollywood: "Hindi", kollywood: "Tamil", mollywood: "Malayalam", tollywood: "Telugu", sandalwood: "Kannada" };
+  const lang = langM ? (langMap[langM[1]] || langM[1][0].toUpperCase() + langM[1].slice(1)) : "";
+  const genres = ASK_GENRE_WORDS.filter(([re]) => re.test(q)).map(([, g]) => g);
+  const platform = KNOWN_PLATFORMS.find(p => p.keys.some(k => new RegExp("\\b" + k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b").test(q)));
+  const thisYear = new Date().getFullYear();
+  const yearM = q.match(/\b(19[5-9]\d|20[0-4]\d)\b/);
+  const decadeM = q.match(/\b(19[5-9]0|20[0-4]0)'?s\b|\b([5-9]0)'?s\b/);
+  let yearFrom = 0, yearTo = 9999;
+  if (decadeM) { const d = decadeM[1] ? Number(decadeM[1]) : 1900 + Number(decadeM[2]); yearFrom = d; yearTo = d + 9; }
+  else if (yearM) { yearFrom = yearTo = Number(yearM[1]); }
+  else if (/\bthis year\b/.test(q)) { yearFrom = yearTo = thisYear; }
+  else if (/\blast year\b/.test(q)) { yearFrom = yearTo = thisYear - 1; }
+  else if (/\b(new|newest|latest|recent|recently)\b/.test(q)) { yearFrom = thisYear - 1; }
+  else if (/\b(old|classic|classics|retro|evergreen)\b/.test(q)) { yearTo = 1999; }
+  let minScore = 0;
+  ASK_TIER_WORDS_.forEach(([re, sc]) => { if (re.test(q)) minScore = Math.max(minScore, sc); });
+  if (!minScore && /\b(good|great|best|top|must|worth|recommend\w*|favou?rite|watchable)\b/.test(q)) minScore = 70;
+  if (!lang && !genres.length && !platform && yearFrom === 0 && yearTo === 9999 && !minScore) {
+    // Nothing to narrow by ("what should I watch tonight?"): recent, well-scored films.
+    const recent = allMovies.filter(m => Number(m.GauthamScore) >= 75 && !isComingSoon(m) && (parseInt(m.Year, 10) || 0) >= thisYear - 1)
+      .sort((a, b) => Number(b.GauthamScore) - Number(a.GauthamScore));
+    if (!recent.length) return null;
+    return { intro: `Here are the best films of ${thisYear - 1}–${thisYear} we've reviewed (${recent.length}):`, all: recent.map(m => ({ movie: m, why: m.Takeaway || "" })) };
+  }
+
+  const matches = allMovies.filter(m => {
+    const sc = Number(m.GauthamScore);
+    if (!(sc > 0) || isComingSoon(m) || sc < minScore) return false;
+    if (lang && String(m.Language || "").trim() !== lang) return false;
+    const y = parseInt(m.Year, 10) || 0;
+    if (y < yearFrom || y > yearTo) return false;
+    if (platform && !platform.keys.some(k => getPlatformLabel(m).toLowerCase().includes(k))) return false;
+    const g = String(m.Genre || "");
+    return genres.every(x => g.indexOf(x) !== -1);
+  }).sort((a, b) => (Number(b.GauthamScore) - Number(a.GauthamScore)) || ((parseInt(b.Year, 10) || 0) - (parseInt(a.Year, 10) || 0)));
+
+  const bits = [];
+  if (minScore >= 70) bits.push("top-rated");
+  if (lang) bits.push(lang);
+  if (genres.length) bits.push(genres.map(g => g.toLowerCase()).join(" / "));
+  bits.push("films");
+  if (platform) bits.push("on " + platform.label);
+  if (yearFrom === yearTo) bits.push("from " + yearFrom);
+  else if (yearFrom && yearTo !== 9999) bits.push("from the " + yearFrom + "s");
+  else if (yearFrom) bits.push("from " + yearFrom + " on");
+  else if (yearTo !== 9999) bits.push("before " + (yearTo + 1));
+  const what = bits.join(" ");
+  if (!matches.length) return { intro: `No ${what} in our reviews yet — try a different mood, language or year.`, all: [] };
+  return {
+    intro: `Here are the ${what} we've reviewed, best first (${matches.length}):`,
+    all: matches.map(m => ({ movie: m, why: m.Takeaway || "" }))
+  };
+}
+const ASK_TIER_WORDS_ = [[/\bvera level\b/, 85], [/\bsemma\b/, 75], [/\bpa+k+alam\b/, 65], [/\bparava ?illa\b|\bparavala\b/, 50]];
+function showLocalAnswer_(question, local, note) {
+  askState = { question, local: local.all, shown: [] };
+  const intro = (note ? note + " " : "") + local.intro;
+  if (!local.all.length) { renderAskPanel_(question, `<div class="ask-intro">${escapeAskHtml_(intro)}</div>`); return; }
+  renderAskPicks_(question, intro, local.all.slice(0, ASK_PAGE_SIZE));
+}
+
 async function askMasalaMeter(question) {
   question = String(question || "").replace(/\s+/g, " ").trim().slice(0, 200);
   if (!question) return;
@@ -4154,6 +4240,8 @@ async function askMasalaMeter(question) {
   }
 
   if (!askDeviceCountOk_()) {
+    const smart = localSmartAnswer_(question);
+    if (smart) { showLocalAnswer_(question, smart, "You've used today's AI picks, so these come straight from our reviews."); scrollToPanel(); return; }
     renderAskPanel_(question, `<div class="ask-intro">You've asked a lot today — try again tomorrow, or browse and search the movies below.</div>`);
     scrollToPanel(); return;
   }
@@ -4162,6 +4250,12 @@ async function askMasalaMeter(question) {
   scrollToPanel();
   const data = await fetchAskAnswer_(question);
   askState.loading = false;
+  if (!data.ok && !data.blocked) {
+    // The AI is unavailable (or out of answers for today): answer from the
+    // catalog instead of leaving the visitor with nothing.
+    const smart = localSmartAnswer_(question);
+    if (smart) { showLocalAnswer_(question, smart, "Our AI is busy, so these come straight from our reviews."); return; }
+  }
   if (!data.ok) {
     const retry = data.blocked ? "" : `<button class="ask-more" onclick="askMasalaMeter('${jsAttrEscape(question)}')">↻ Try again</button>`;
     renderAskPanel_(data.blocked ? "" : question, `<div class="ask-intro">${escapeAskHtml_(data.message)}</div>${retry}`);
