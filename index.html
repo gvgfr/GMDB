@@ -1300,6 +1300,13 @@ footer.mmt-footer{text-align:left;padding:0;border-top:1px solid var(--n-l07);ma
 .install-sheet-step{color:var(--n-body);font-size:15px;}
 .install-sheet-step-num{background:rgba(233,180,76,0.16);color:var(--n-gold);}
 .install-sheet-cta{background:var(--n-gold)!important;color:var(--n-on-gold)!important;border-radius:16px!important;font:700 16px var(--n-sans)!important;box-shadow:none!important;}
+/* Bolder tab bar (owner: easier to see, like IMDb's) */
+.mmt-tabbar{left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));padding:6px;border-radius:24px;background:rgba(21,28,43,0.97);border:1px solid rgba(255,255,255,0.14);box-shadow:0 12px 32px rgba(0,0,0,0.55);gap:4px;}
+.mmt-tabbar button{height:58px;border-radius:18px;color:#DDE2EC;font:700 12.5px var(--n-sans);gap:4px;}
+.mmt-tabbar svg{width:27px;height:27px;stroke-width:2.2;}
+body[data-mmt-nav="home"] .mmt-tabbar [data-v="home"],body[data-mmt-nav="browse"] .mmt-tabbar [data-v="browse"],body[data-mmt-nav="top10"] .mmt-tabbar [data-v="top10"],
+body[data-mmt-nav="songs"] .mmt-tabbar [data-v="songs"],body[data-mmt-nav="games"] .mmt-tabbar [data-v="games"]{color:var(--n-on-gold);background:var(--n-gold);}
+@media (max-width:1099px){body{padding-bottom:calc(96px + env(safe-area-inset-bottom));}.simple-toast{bottom:calc(104px + env(safe-area-inset-bottom));}}
 /* ---------- breakpoints ---------- */
 .mmt-desktop-only{display:none!important;}
 @media (min-width:1100px){
