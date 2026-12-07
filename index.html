@@ -1345,6 +1345,50 @@ body[data-mmt-nav="songs"] .mmt-tabbar [data-v="songs"],body[data-mmt-nav="games
   .breakdown-row{grid-template-columns:minmax(100px,130px) 1fr 28px;}
   #detailModal .modal-btn{padding:0 12px;}
 }
+.mmt-pill-in{display:none;}.mmt-pill-out{flex:none;}
+.mmt-selects .select-wrap{max-width:100%;min-width:0;}
+.mmt-selects .select-wrap .sort-select{min-width:0;max-width:100%;flex:1 1 auto;text-overflow:ellipsis;}
+/* Phones and iPad: IMDb-size posters in lists, bigger text everywhere */
+@media (max-width:1099px){
+  .mmt-toprow,.mmt-nsrow{align-items:flex-start;gap:14px;padding:14px 0;}
+  .mmt-toplist-box .mmt-toprow{padding:14px 12px;}
+  .mmt-thumb,.mmt-thumb-l,.mmt-toplist-box .mmt-thumb{width:96px;border-radius:6px;}
+  .mmt-rank,.mmt-toplist-box .mmt-rank{width:30px;font-size:28px;align-self:center;}
+  .mmt-rowtext{gap:6px;padding-top:2px;}
+  .mmt-rowtext>b,.mmt-nsrow-top b{font-size:18.5px;line-height:1.25;white-space:normal;}
+  .mmt-rowtext>span{font-size:15.5px;white-space:normal;}
+  .mmt-rowtext>.mmt-clamp2{font-size:15.5px;line-height:1.45;-webkit-line-clamp:3;}
+  .mmt-pill-out{display:none;}
+  .mmt-rowtext>.mmt-pill-in{display:block;padding-top:2px;}
+  .card-score{font-size:15.5px;padding:5px 10px;}
+  .card-score small{font-size:12px;}
+  .card-title{font-size:17.5px;}
+  .card-meta{font-size:15px;}
+  .mmt-card-plat{font-size:14px;}
+  .movies-grid.list-view .card{align-items:flex-start;padding:14px 12px;}
+  .movies-grid.list-view .card-poster-wrap{width:96px;border-radius:6px;}
+  .movies-grid.list-view .card-body{flex-direction:column;align-items:flex-start;gap:8px;}
+  .movies-grid.list-view .card-title{font-size:18.5px;white-space:normal;}
+  .movies-grid.list-view .card-meta{-webkit-line-clamp:2;}
+  .song-poster{width:90px;height:90px;}
+  .song-title{font-size:18px;}
+  .song-singers{font-size:15px;}
+  .song-why{font-size:15.5px;}
+  .mmt-filters .ctrl-btn{font-size:15px;height:42px;}
+  .mmt-selects .sort-select{font-size:15px;}
+  .mmt-browse .legend-item{font-size:14px;height:34px;}
+  .mmt-key-n{font-size:16.5px;}.mmt-key-m{font-size:14.5px;}
+  .mmt-langs span,.mmt-hint,.mmt-link{font-size:15px;}
+  .mmt-tabs button{font-size:15px;height:40px;padding:0 15px;}
+  .mmt-issue{font-size:13px;}
+  .mmt-feat-by,.mmt-feat-plat,.mmt-feat-score i{font-size:16px;}
+  .breakdown-label,.breakdown-score{font-size:15.5px;}
+  #detailModal .modal-section-value{font-size:18px;}
+  .mmt-minfo .modal-meta{font-size:16.5px;}
+  .mmt-tag{font-size:13.5px;height:30px;}
+  .mmt-spanel-t i{font-size:14.5px;}
+  .mmt-watch .ott-note{font-size:15.5px;}
+}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important;}}
 </style>
 </head>
@@ -5812,8 +5856,8 @@ function mmtTopRows_(lang, compact) {
   return list.map((m, i) => `<button class="mmt-toprow${compact ? " mmt-toprow-c" : ""}" onclick="${mmtOpenAttr(m)}" style="animation-delay:${i * 0.03}s">
       <span class="mmt-rank">${i + 1}</span>
       <span class="mmt-thumb">${mmtImg(m)}</span>
-      <span class="mmt-rowtext"><b>${mmtEsc(m.Title)}</b><span>${mmtEsc([m.Director, (mmtPlatformsOf(m)[0] || "")].filter(Boolean).join(" · "))}</span></span>
-      ${mmtPill(m)}
+      <span class="mmt-rowtext"><b>${mmtEsc(m.Title)}</b><span>${mmtEsc([m.Director, (mmtPlatformsOf(m)[0] || "")].filter(Boolean).join(" · "))}</span><span class="mmt-pill-in">${mmtPill(m)}</span></span>
+      <span class="mmt-pill-out">${mmtPill(m)}</span>
     </button>`).join("");
 }
 function mmtLangTabs_(current, fn) {
