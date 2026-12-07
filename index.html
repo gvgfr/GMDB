@@ -838,6 +838,16 @@ footer span{color:var(--red);}
 .install-sheet-cta:hover{background:var(--red2);}
 
 /* ===== Top search bar + bottom tab bar ===== */
+/* The Top 10 row is gone: Top 10 opens from the tab bar (phones/iPad)
+   or the header button (laptop). */
+#top10Section{display:none!important;}
+.btn-top10{display:none;background:rgba(233,180,76,0.12);color:#E9B44C;border:1.5px solid #E9B44C;font-weight:700;}
+.btn-top10:hover{background:rgba(233,180,76,0.22);}
+@media (min-width:1100px){.btn-top10{display:inline-block;}}
+.top10-langs{display:flex;gap:6px;overflow-x:auto;margin:10px 0 12px;scrollbar-width:none;}
+.top10-langs::-webkit-scrollbar{display:none;}
+.top10-langs button{flex:none;height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,0.3);background:rgba(0,0,0,0.25);color:#fff;font:700 14px 'Inter',sans-serif;cursor:pointer;}
+.top10-langs button.on{background:#fff;color:#111;border-color:#fff;}
 .mm-top{position:sticky;top:0;z-index:100;background:rgba(10,10,10,0.95);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--border);}
 .mm-top header{position:static;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:0;}
 .mm-top .search-wrap-outer{padding:0 1.5rem 12px;}
@@ -895,6 +905,7 @@ footer span{color:var(--red);}
   <div class="logo">Masala Meter<span><i class="logo-sub-full">Ratings · Indian Movie Recommendations</i><i class="logo-sub-short">Ratings · Indian Movies</i></span></div>
   <div class="header-actions">
     <button class="btn btn-howto" onclick="openHowTo()" aria-label="How to use this site" title="How to use this site">❓</button>
+    <button class="btn btn-top10" onclick="openTop10((TOP10_LANGS[0] || {}).lang || 'Tamil')">🏆 Top 10</button>
     <button class="btn btn-songs" onclick="openSongs()">♪ Songs</button>
     <button class="btn btn-games" onclick="openGames()">🎮 Games</button>
     <button class="btn btn-about" onclick="openAbout()"><span class="about-long">About Masala Meter</span><span class="about-short">About</span></button>
@@ -3772,6 +3783,7 @@ function openTop10(lang) {
     <div class="top10-head" style="background:linear-gradient(180deg,${l.c1}cc,${l.c2}00)">
       <div class="top10-head-row"><button class="top10-back" onclick="closeTop10()">‹ Back</button>
         <button class="modal-close" style="position:relative;top:auto;right:auto;" onclick="closeTop10()">✕</button></div>
+      <div class="top10-langs">${TOP10_LANGS.filter(x => top10List(x.lang, year).length >= 3).map(x => `<button class="${x.lang === lang ? "on" : ""}" onclick="openTop10('${x.lang}')">${x.lang}</button>`).join("")}</div>
       <h2 class="top10-title">${lang} · Top ${list.length} of ${year}</h2>
       <p class="top10-desc">Ranked by Masala Meter score · tap a movie for its review</p>
     </div>
