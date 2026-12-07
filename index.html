@@ -837,6 +837,7 @@ footer span{color:var(--red);}
 .install-sheet-cta{width:100%;margin-top:14px;padding:12px;border-radius:8px;background:var(--red);color:white;border:none;font-size:14.5px;font-weight:700;cursor:pointer;}
 .install-sheet-cta:hover{background:var(--red2);}
 
+.ask-understood{font-size:14px;font-weight:700;color:#E9B44C;margin:-2px 0 8px;}
 /* ===== Top search bar + bottom tab bar ===== */
 /* The Top 10 row is gone: Top 10 opens from the tab bar (phones/iPad)
    or the header button (laptop). */
@@ -4082,8 +4083,12 @@ function askPickCardHtml_({ movie: m, why }) {
 let askState = null;
 const ASK_PAGE_SIZE = 5;
 
-function renderAskPicks_(question, intro, picks) {
-  renderAskPanel_(question, `<div class="ask-intro">${escapeAskHtml_(intro)}</div>
+function renderAskPicks_(question, intro, picks, understood) {
+  // "🔎 Films with Radhika Sarathkumar": how the AI read a misspelt or
+  // shorthand question, so the visitor can see it got them right.
+  const read = understood && understood.toLowerCase() !== String(question || "").toLowerCase()
+    ? `<div class="ask-understood">🔎 ${escapeAskHtml_(understood)}</div>` : "";
+  renderAskPanel_(question, `${read}<div class="ask-intro">${escapeAskHtml_(intro)}</div>
     <div id="askPicks">${picks.map(askPickCardHtml_).join("")}</div>
     <div id="askMore"></div>
     <div class="ask-foot">Picks come only from Masala Meter's reviews · streaming changes, check JustWatch</div>`);
@@ -4146,7 +4151,8 @@ async function fetchAskAnswerOnce_(question, exclude) {
       const movie = allMovies.find(m => m.Title === p.title && String(m.Year || "") === String(p.year || "")) || allMovies.find(m => m.Title === p.title);
       return movie ? { movie, why: askIsBlocked_(p.why) ? "" : p.why } : null;
     }).filter(Boolean);
-    return { ok: true, intro: (!askIsBlocked_(data.intro) && data.intro) || "", picks };
+    const understood = (!askIsBlocked_(data.understood) && data.understood) || "";
+    return { ok: true, intro: (!askIsBlocked_(data.intro) && data.intro) || "", understood: String(understood).slice(0, 120), picks };
   } catch (err) {
     return { ok: false, message: ASK_FAIL_MSG, retry: true };
   }
@@ -4356,10 +4362,10 @@ async function askMasalaMeter(question) {
     return;
   }
   if (!data.picks.length) {
-    renderAskPanel_(question, `<div class="ask-intro">${escapeAskHtml_(data.intro || "Nothing in Masala Meter fits that yet — try a different mood, language or service.")}</div>`);
+    renderAskPanel_(question, `${data.understood ? `<div class="ask-understood">🔎 ${escapeAskHtml_(data.understood)}</div>` : ""}<div class="ask-intro">${escapeAskHtml_(data.intro || "Nothing in Masala Meter fits that yet — try a different mood, language or service.")}</div>`);
     return;
   }
-  renderAskPicks_(question, data.intro || "Here's what fits:", data.picks);
+  renderAskPicks_(question, data.intro || "Here's what fits:", data.picks, data.understood);
   // No scrolling here: the answer box is already in place at the top.
 }
 
