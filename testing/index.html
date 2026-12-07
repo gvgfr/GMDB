@@ -33,7 +33,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 <link rel="preconnect" href="https://script.google.com"/>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Inter:wght@400;500;600&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&display=swap" rel="stylesheet"/>
+<link href="fonts/fonts.css" rel="stylesheet"/><!-- Noir: self-hosted DM Serif Display + Figtree -->
 
 <!-- "Add to Home Screen" support: an icon + standalone-launch metadata so
      the site behaves like a real app once added (own icon, no browser
@@ -861,16 +861,44 @@ footer span{color:var(--red);}
   <button class="install-sheet-cta" id="installSheetCta" style="display:none;" onclick="triggerNativeInstall()">Install App</button>
 </div>
 
-<header>
-  <div class="logo">Masala Meter<span><i class="logo-sub-full">Ratings · Indian Movie Recommendations</i><i class="logo-sub-short">Ratings · Indian Movies</i></span></div>
-  <div class="header-actions">
-    <button class="btn btn-howto" onclick="openHowTo()" aria-label="How to use this site" title="How to use this site">❓</button>
-    <button class="btn btn-songs" onclick="openSongs()">♪ Songs</button>
-    <button class="btn btn-games" onclick="openGames()">🎮 Games</button>
-    <button class="btn btn-about" onclick="openAbout()"><span class="about-long">About Masala Meter</span><span class="about-short">About</span></button>
+<header class="mmt-header">
+  <div class="mmt-mast">
+    <div class="mmt-mast-left">Indian cinema, scored out of 100</div>
+    <button class="mmt-logo" onclick="mmtGo('home')" aria-label="Masala Meter home">
+      <img src="../icon-192.png" alt=""/><span>Masala<span class="mmt-gold"> Meter</span></span>
+    </button>
+    <div class="mmt-mast-right">
+      <button class="mmt-listbtn mmt-app-only" id="mmtListBtn" onclick="mmtGo('mylist')" aria-label="My List"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 21s-7.5-4.6-9.5-9.3C1.1 8.2 3.4 4.5 7 4.5c2 0 3.6 1.1 5 2.8 1.4-1.7 3-2.8 5-2.8 3.6 0 5.9 3.7 4.5 7.2C19.5 16.4 12 21 12 21z"/></svg><span id="mmtListCount">0</span></button>
+      <button class="mmt-round" onclick="openHowTo()" aria-label="How to use this site" title="How to use this site">?</button>
+      <button class="mmt-pill mmt-desktop-only" onclick="mmtGo('about')">How we score</button>
+    </div>
   </div>
+  <div class="mmt-row2"><div class="mmt-row2-in">
+    <nav class="mmt-nav" id="mmtNav">
+      <button data-v="home" onclick="mmtGo('home')">Home</button>
+      <button data-v="browse" onclick="mmtGo('browse')">Browse</button>
+      <button data-v="top10" onclick="mmtGo('top10')">Top 10</button>
+      <button data-v="songs" onclick="mmtGo('songs')">Songs</button>
+      <button data-v="games" onclick="mmtGo('games')">Games</button>
+      <button data-v="mylist" class="mmt-app-only" onclick="mmtGo('mylist')">My List</button>
+    </nav>
+    <div class="search-wrap-outer">
+  <div class="search-wrap search-wrap-below-filters">
+    <svg class="mmt-search-mag" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#7D869A" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path></svg>
+    <input class="search-input" type="text" placeholder="Search a film, star, director — or ask for a pick" id="searchInput" oninput="handleSearchInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();searchEnter();}" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" name="movie-search-field"/>
+    <div id="suggestions" class="suggestions"></div>
+    <button class="search-clear" id="searchClear" onclick="clearSearch()" title="Clear search" aria-label="Clear search">✕</button>
+    <button class="search-icon" id="searchGo" onclick="searchEnter();" title="Search" aria-label="Search"><span class="search-ask-label">✨ Ask</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg></button>
+  </div>
+</div>
+  </div></div>
 </header>
 
+<main class="mmt-main">
+<section id="mmtHome" class="mmt-view mmt-home" aria-label="Home"></section>
+<section id="mmtTop10" class="mmt-view mmt-top10view" aria-label="Top 10"></section>
+<section id="mmtPage" class="mmt-view mmt-pageview" aria-label="Page"></section>
+<div class="mmt-legacy">
 <div class="streaming-carousel-section top10-section" id="top10Section" style="display:none">
   <p class="streaming-carousel-label">🏆 Top 10 of <span id="top10Year"></span></p>
   <div class="streaming-carousel top10-row" id="top10Row"></div>
@@ -904,22 +932,34 @@ footer span{color:var(--red);}
   <div class="stat stat-clickable" onclick="openAbout()"><div class="stat-num" id="avgScore">—</div><div class="stat-label">Avg Score</div></div>
 </div>
 
-<div class="filters" id="filtersBar">
-  <div class="filter-group filter-group-controls">
+</div><!-- /.mmt-legacy -->
+<section id="mmtBrowse" class="mmt-view mmt-browse" aria-label="Browse">
+<div class="mmt-pagehead"><h1 class="mmt-h1" id="mmtBrowseTitle">All films</h1><span class="mmt-count" id="mmtBrowseCount"></span></div>
+<div class="filters mmt-filters" id="filtersBar">
+  <div class="mmt-chips">
+  <button id="allMoviesBtn" class="ctrl-btn mmt-chip" onclick="showAllMoviesNewest()"><i class="mmt-dot" style="background:#7D869A"></i>All films<span id="mmtAllCount" class="mmt-chip-n"></span></button>
+  <button id="newStreamBtn" class="ctrl-btn mmt-chip" onclick="toggleNewStreaming(this)"><i class="mmt-dot" style="background:#1DD3B0"></i>New on streaming<span id="newStreamCount" class="mmt-chip-n"></span></button>
+  <button id="nowInTheatersBtn" class="ctrl-btn mmt-chip" onclick="toggleNowInTheaters(this)"><i class="mmt-dot" style="background:#E52020"></i>In theaters<span id="mmtTheatersCount" class="mmt-chip-n"></span></button>
+  <button id="newReleasesBtn" class="ctrl-btn mmt-chip" onclick="toggleNewReleases(this)"><i class="mmt-dot" style="background:#5BA8FF"></i>New releases<span id="newReleasesCount" class="mmt-chip-n"></span></button>
+  <button id="comingSoonBtn" class="ctrl-btn mmt-chip" onclick="toggleComingSoon(this)"><i class="mmt-dot" style="background:#FFB020"></i>Releasing soon<span id="comingSoonCount" class="mmt-chip-n"></span></button>
+  <button id="ottSoonBtn" class="ctrl-btn mmt-chip" onclick="toggleOttSoon(this)"><i class="mmt-dot" style="background:#9be8d6"></i>Coming to OTT<span id="ottSoonCount" class="mmt-chip-n"></span></button>
+  <button id="highRatedBtn" class="ctrl-btn mmt-chip" onclick="sortByHighestRated(this)"><i class="mmt-dot" style="background:#10D96A"></i>Highest rated<span id="mmtHighCount" class="mmt-chip-n"></span></button>
+  </div>
+  <div class="mmt-selects">
   <div class="select-wrap select-wrap-sort">
-    <span class="select-icon sort-by-label">SORT BY:</span>
+    <span class="select-icon sort-by-label">Sort</span>
     <select id="sortSelect" class="sort-select sort-select-labeled" onchange="onSortChange()">
-      <option value="streaming-since">📺 Newest to Stream</option>
-      <option value="year-new">Sort: Newest Released</option>
-      <option value="score-high">Sort: ★ Highest Rated</option>
-      <option value="recent">Sort: Recently Added</option>
-      <option value="year-old">Sort: Oldest Released</option>
-      <option value="score-low">Sort: Lowest Rated</option>
-      <option value="title">Sort: Title A–Z</option>
+      <option value="streaming-since">Newest to stream</option>
+      <option value="year-new">Newest</option>
+      <option value="score-high">Highest score</option>
+      <option value="recent">Recently added</option>
+      <option value="year-old">Oldest</option>
+      <option value="score-low">Lowest score</option>
+      <option value="title">A–Z</option>
     </select>
   </div>
   <div class="select-wrap select-wrap-lang">
-    <span class="select-icon sort-by-label">Languages</span>
+    <span class="select-icon sort-by-label">Language</span>
     <select id="langSelect" class="sort-select sort-select-labeled" onchange="onFilterSelect()">
       <option value="all">All</option>
       <option value="Tamil">Tamil</option>
@@ -936,20 +976,18 @@ footer span{color:var(--red);}
       <option value="all">All</option>
     </select>
   </div>
+  <div class="select-wrap select-wrap-platform">
+    <span class="select-icon sort-by-label">Streaming on</span>
+    <select id="platformSelect" class="sort-select sort-select-labeled" onchange="onFilterSelect()">
+      <option value="all">Any service</option>
+    </select>
+  </div>
   <div class="select-wrap select-wrap-region">
     <span class="select-icon sort-by-label">Region</span>
     <select id="regionSelect" class="sort-select sort-select-labeled" onchange="onRegionChange()">
       <option value="US" selected>US</option>
       <option value="UK">UK</option>
     </select>
-  </div>
-  <button id="allMoviesBtn" class="ctrl-btn" onclick="showAllMoviesNewest()">🎞️ All Movies</button>
-  <button id="newStreamBtn" class="ctrl-btn" onclick="toggleNewStreaming(this)">📺 New on Streaming<span id="newStreamCount"></span></button>
-  <button id="highRatedBtn" class="ctrl-btn" onclick="sortByHighestRated(this)">⭐ Highest Rated</button>
-  <button id="comingSoonBtn" class="ctrl-btn" onclick="toggleComingSoon(this)">🗓️ Releasing Soon<span id="comingSoonCount"></span></button>
-  <button id="ottSoonBtn" class="ctrl-btn" onclick="toggleOttSoon(this)">📲 Coming to OTT<span id="ottSoonCount"></span></button>
-  <button id="newReleasesBtn" class="ctrl-btn" onclick="toggleNewReleases(this)">🆕 New Releases<span id="newReleasesCount"></span></button>
-  <button id="nowInTheatersBtn" class="ctrl-btn" onclick="toggleNowInTheaters(this)">🎬 Now in Theaters</button>
   </div>
   <div class="view-toggle">
     <button id="viewGrid" class="view-btn active" onclick="setView('grid')" title="Grid view" aria-label="Grid view">
@@ -959,37 +997,39 @@ footer span{color:var(--red);}
       <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="4" width="4" height="4" rx="1"/><rect x="9" y="5" width="12" height="2" rx="1"/><rect x="3" y="10" width="4" height="4" rx="1"/><rect x="9" y="11" width="12" height="2" rx="1"/><rect x="3" y="16" width="4" height="4" rx="1"/><rect x="9" y="17" width="12" height="2" rx="1"/></svg>
     </button>
   </div>
-</div>
-
-<div class="search-wrap-outer">
-  <div class="search-wrap search-wrap-below-filters">
-    <input class="search-input" type="text" placeholder="Movie name, or ✨ ask for a pick" id="searchInput" oninput="handleSearchInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();searchEnter();}" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" name="movie-search-field"/>
-    <div id="suggestions" class="suggestions"></div>
-    <button class="search-clear" id="searchClear" onclick="clearSearch()" title="Clear search" aria-label="Clear search">✕</button>
-    <button class="search-icon" id="searchGo" onclick="searchEnter();" title="Search" aria-label="Search"><span class="search-ask-label">✨ Ask</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg></button>
   </div>
 </div>
-
 <div class="grid-wrap">
   <div class="ask-panel" id="askPanel"></div>
   <div class="grid-header">
     <p class="section-title" id="gridLabel">All Movies</p>
     <div class="score-legend">
-      <span class="legend-intro">Masala Meter /100:</span>
+      <span class="legend-intro">Masala Meter /100</span>
       <span class="legend-item legend-clickable" onclick="toggleTierFilter('Vera Level', this)"><span style="color:#10D96A;">🔥🔥🔥🔥🔥</span> 85+</span>
       <span class="legend-item legend-clickable" onclick="toggleTierFilter('Semma', this)"><span style="color:#5BA8FF;">🔥🔥🔥🔥</span> 75+</span>
       <span class="legend-item legend-clickable" onclick="toggleTierFilter('Paakkalam', this)"><span style="color:#7C5CFC;">🔥🔥🔥</span> 65+</span>
       <span class="legend-item legend-clickable" onclick="toggleTierFilter('Parava illa', this)"><span style="color:#FFB020;">🔥🔥</span> 50+</span>
       <span class="legend-item legend-clickable" onclick="toggleTierFilter('Mokkai', this)"><span style="color:#FF5C7A;">🔥</span> &lt;50</span>
       <span class="legend-clear" id="legendClear" onclick="clearTierFilter()" style="display:none;">✕ Clear</span>
+      <button class="mmt-reset" onclick="mmtResetAll()">Reset all</button>
     </div>
   </div>
   <div class="movies-grid" id="moviesGrid">
     <div class="loading"><div class="spinner"></div>Loading movies...</div>
   </div>
+  <div class="mmt-more" id="mmtMore"></div>
 </div>
+</section>
+</main>
 
-<footer>Built with ❤️ · Powered by TMDB, OMDB & Gemini<br><span style="font-size:11px;color:var(--text3);">This product uses the TMDB API but is not endorsed or certified by TMDB.</span><br><span style="font-size:11px;color:var(--text3);display:inline-block;margin-top:8px;max-width:580px;">Scores are a weighted average across seven dimensions — writing, emotional impact, entertainment, performances, rewatchability, critical consensus, and audience reception — drawn from critics and real audience response, and anchored against benchmark films at every tier. Even so, taste is personal: you may love what scored low, or vice versa. A well-researched guide, not a verdict. 🍿</span><br><span style="font-size:11px;color:var(--text3);display:inline-block;margin-top:8px;max-width:580px;">Scores and summaries are Masala Meter's own. Critics, studios and platforms are referenced, not affiliated or endorsing. Posters and images via TMDB; ratings via IMDb/OMDb, Letterboxd and TMDB. All trademarks and images belong to their respective owners.</span></footer>
+<footer class="mmt-footer">
+  <div class="mmt-footer-in">
+    <div class="mmt-footer-links"><b>Masala Meter Ratings</b><a href="#" onclick="mmtGo('about');return false;">How we score</a><a href="#" onclick="openHowTo();return false;">How to use</a><a href="../privacy.html">Privacy</a></div>
+    <p>Built with ❤️ · Powered by TMDB, OMDB &amp; Gemini. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+    <p>Scores are a weighted average across seven dimensions — writing, emotional impact, entertainment, performances, rewatchability, critical consensus, and audience reception — drawn from critics and real audience response, and anchored against benchmark films at every tier. Even so, taste is personal: you may love what scored low, or vice versa. A well-researched guide, not a verdict. 🍿</p>
+    <p>Scores and summaries are Masala Meter's own. Critics, studios and platforms are referenced, not affiliated or endorsing. Posters and images via TMDB; ratings via IMDb/OMDb, Letterboxd and TMDB. All trademarks and images belong to their respective owners.</p>
+  </div>
+</footer>
 
 <!-- Movie Detail Modal -->
 <div class="modal-overlay" id="detailModal" onclick="closeModalOverlay(event,'detailModal')">
@@ -5097,6 +5137,8 @@ if (!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.
   document.body.appendChild(cfBeacon);
 }
 </script>
+<nav class="mmt-tabbar" id="mmtTabbar" aria-label="Sections"><button data-v="home" onclick="mmtGo('home')"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button><button data-v="browse" onclick="mmtGo('browse')"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>Browse</span></button><button data-v="top10" onclick="mmtGo('top10')"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/></svg><span>Top 10</span></button><button data-v="songs" onclick="mmtGo('songs')"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></svg><span>Songs</span></button><button data-v="games" onclick="mmtGo('games')"><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11h4M8 9v4M15 12h.01M18 10h.01M17.3 5H6.7a4 4 0 0 0-3.96 3.43l-.7 5A4 4 0 0 0 6 18c1 0 2-.5 2.6-1.3L10 15h4l1.4 1.7A3.3 3.3 0 0 0 18 18a4 4 0 0 0 3.96-4.57l-.7-5A4 4 0 0 0 17.3 5z"/></svg><span>Games</span></button></nav>
+<div class="mmt-toast" id="mmtToast" role="status" aria-live="polite"></div>
 <button id="toSearchBtn" class="to-search-btn" onclick="backToSearch()" aria-label="Back to search">↑ 🔍 Search</button>
 <script>
 // Floating "back to search" button: shows once the search box has scrolled
