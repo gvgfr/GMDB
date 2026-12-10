@@ -1872,6 +1872,7 @@ function onOpen() {
     .addItem("Check streaming only for selected movie (cheap, click a row first)", "checkStreamingOnlyForSelectedRow")
     .addItem("Check streaming only for highlighted rows (up to 30 at once)", "checkStreamingForHighlightedRows")
     .addItem("Show this week's OTT listings (what the daily sweep sees)", "showOttListings")
+    .addItem("Add films from the OTT listings now (US services, not in sheet)", "addOttListedFilmsNow")
     .addItem("Check streaming only — last 6 months, no Streaming yet (cheap batch)", "checkStreamingOnlyRecentReleases")
     .addItem("Start automatic streaming check (recent releases, every 4 hrs)", "startAutoCheckStreamingRecentReleases")
     .addItem("Stop automatic streaming check (recent releases)", "stopAutoCheckStreamingRecentReleases")
@@ -1889,7 +1890,7 @@ function onOpen() {
     .addItem("Update streaming info (movies I already have)", "refreshStreamingStatus")
     .addItem("Start automatic daily streaming refresh", "startAutoRefreshStreamingStatus")
     .addItem("Stop automatic daily streaming refresh", "stopAutoRefreshStreamingStatus")
-    .addItem("Start automatic auto-add (new, upcoming & newly-streaming movies, daily)", "startAutoAddMovies")
+    .addItem("Start automatic auto-add (new, upcoming, OTT-listed & newly-streaming movies, daily)", "startAutoAddMovies")
     .addItem("Stop automatic auto-add", "stopAutoAddMovies")
     .addItem("Clean up bogus streaming labels (e.g. \"In Theaters\")", "cleanupBogusStreamingLabels")
     .addSeparator()
@@ -5042,9 +5043,28 @@ function runOttSweepIfDue_(sheet, titles, years, languages, streamingVals, force
 
   const cols = ottExpectedCols_(sheet);
   const todayStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  // Every title in the sheet (streaming or not), to tell "not in the sheet
+  // at all" apart from "in the sheet but already streaming".
+  const anyNorm = {};
+  titles.forEach(t => { const n = ottNorm_(t[0]); if (n) anyNorm[n] = true; });
+  const inSheetAtAll = title => {
+    const n = ottNorm_(title); if (!n) return true;
+    if (anyNorm[n]) return true;
+    return n.length >= 6 && Object.keys(anyNorm).some(k => k.length >= 6 && (k.indexOf(n) === 0 || n.indexOf(k) === 0));
+  };
+  const toAdd = [];
   releases.forEach(r => {
     const i = findRow(r.title, r.language);
-    if (i < 0) return; // not in the sheet — ignored
+    if (i < 0) {
+      // Not in the sheet. Films on a service US viewers can use (not
+      // JioHotstar, not Prime Video India) go in a queue; the 5am auto-add
+      // job (processOttAddQueue_) looks each up, scores it and keeps it
+      // only if it scores 50+.
+      const platform = ottPlatformName_(r.platform);
+      const date = String(r.date || "").slice(0, 10);
+      if (platform && /^\d{4}-\d{2}-\d{2}$/.test(date) && !inSheetAtAll(r.title)) toAdd.push({ title: String(r.title), language: String(r.language || ""), platform: platform, date: date });
+      return;
+    }
     const date = String(r.date || "").slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
     out.matched++;
@@ -5062,7 +5082,137 @@ function runOttSweepIfDue_(sheet, titles, years, languages, streamingVals, force
     }
     Logger.log("OTT listing: '" + r.title + "' -> row " + (i + 2) + " " + (r.platform || "?") + " " + date);
   });
+  out.queued = queueOttAdds_(toAdd);
   return out;
+}
+
+// ---- Films announced on US services that aren't in the sheet yet ----
+// Kept in a small queue (script property) so the listings sweep, which runs
+// inside the streaming check's 3-minute budget, never spends time scoring.
+function queueOttAdds_(list) {
+  if (!list || !list.length) return 0;
+  const props = PropertiesService.getScriptProperties();
+  let q = [];
+  try { q = JSON.parse(props.getProperty("OTT_ADD_QUEUE") || "[]"); } catch (e) { q = []; }
+  let rejected = {};
+  try { rejected = JSON.parse(props.getProperty("OTT_ADD_REJECTED") || "{}"); } catch (e) { rejected = {}; }
+  let added = 0;
+  list.forEach(x => {
+    const n = ottNorm_(x.title);
+    if (!n || rejected[n] || q.some(y => ottNorm_(y.title) === n)) return; // one entry per film (Bouma, Malayalam + Kannada)
+    q.push({ title: x.title, language: x.language, platform: x.platform, date: x.date, queued: Date.now() });
+    added++;
+  });
+  // Nothing waits more than 3 weeks; keep the property small.
+  const cutoff = Date.now() - 21 * 24 * 60 * 60 * 1000;
+  q = q.filter(y => y.queued >= cutoff).slice(-40);
+  props.setProperty("OTT_ADD_QUEUE", JSON.stringify(q));
+  if (added) Logger.log("OTT listings: queued " + added + " film(s) not in the sheet: " + list.map(x => x.title).join(", "));
+  return added;
+}
+
+// Adds up to `max` queued films: TMDB lookup (an Indian-language film with
+// this title that's already released; unreleased ones are left to the
+// upcoming-releases job), then the normal fill + score, keeping only 50+.
+// Called by its own daily 4am run (autoAddOttListedFilms) and from the menu.
+function processOttAddQueue_(max, budgetMs) {
+  const props = PropertiesService.getScriptProperties();
+  let q = [];
+  try { q = JSON.parse(props.getProperty("OTT_ADD_QUEUE") || "[]"); } catch (e) { q = []; }
+  if (!q.length) return { added: [], skipped: [], left: 0 };
+  let rejected = {};
+  try { rejected = JSON.parse(props.getProperty("OTT_ADD_REJECTED") || "{}"); } catch (e) { rejected = {}; }
+  const rejCutoff = Date.now() - 20 * 24 * 60 * 60 * 1000;
+  Object.keys(rejected).forEach(k => { if (rejected[k] < rejCutoff) delete rejected[k]; });
+
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Movies");
+  const start = Date.now();
+  const langCode = { tamil: "ta", hindi: "hi", telugu: "te", malayalam: "ml", kannada: "kn", bengali: "bn", marathi: "mr" };
+  const indianCodes = ["ta", "hi", "te", "ml", "kn", "bn", "mr"];
+  const added = [], skipped = [];
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  let done = 0;
+  while (q.length && done < max && Date.now() - start < budgetMs) {
+    const item = q.shift();
+    done++;
+    const n = ottNorm_(item.title);
+    const lastRow = sheet.getLastRow();
+    const sheetTitles = lastRow > 1 ? sheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues().map(r => ottNorm_(r[0])) : [];
+    if (sheetTitles.indexOf(n) !== -1) { skipped.push(item.title + " (already in sheet)"); continue; }
+
+    // Find it on TMDB.
+    let hit = null;
+    try {
+      const res = JSON.parse(UrlFetchApp.fetch("https://api.themoviedb.org/3/search/movie?api_key=" + TMDB_API_KEY +
+        "&include_adult=false&query=" + encodeURIComponent(item.title), { muteHttpExceptions: true }).getContentText());
+      const want = langCode[String(item.language).toLowerCase()];
+      const cands = (res.results || []).filter(m => indianCodes.indexOf(m.original_language) !== -1 &&
+        (ottNorm_(m.title) === n || ottNorm_(m.original_title) === n));
+      hit = cands.find(m => m.original_language === want) || cands[0] || null;
+    } catch (err) { Logger.log("processOttAddQueue_: TMDB search failed for " + item.title + ": " + err); }
+    if (!hit) { skipped.push(item.title + " (not found on TMDB)"); rejected[n] = Date.now(); continue; }
+    const rel = String(hit.release_date || "");
+    if (!rel || rel > today) { skipped.push(item.title + " (not released yet)"); continue; }
+    const existingIds = lastRow > 1 ? sheet.getRange(2, 35, lastRow - 1, 1).getValues().map(r => String(r[0]).trim()) : [];
+    if (existingIds.indexOf(String(hit.id)) !== -1) { skipped.push(item.title + " (already in sheet)"); continue; }
+
+    let newRow = null;
+    try {
+      const langWord = (Object.keys(langCode).find(k => langCode[k] === hit.original_language) || "");
+      newRow = sheet.getLastRow() + 1;
+      sheet.getRange(newRow, 1).setValue(hit.title + (langWord ? " " + langWord[0].toUpperCase() + langWord.slice(1) : "") + " " + rel.slice(0, 4));
+      SpreadsheetApp.flush();
+      fillMovieData({ range: sheet.getRange(newRow, 1) });
+      SpreadsheetApp.flush();
+      const score = Number(sheet.getRange(newRow, 10).getValue());
+      if (score >= 50) {
+        if (item.date > today) { // arriving later: show it under "Coming to OTT"
+          const cols = ottExpectedCols_(sheet);
+          sheet.getRange(newRow, cols.p).setValue(item.platform);
+          sheet.getRange(newRow, cols.d).setValue(item.date);
+        }
+        added.push(sheet.getRange(newRow, 1).getValue() + " (" + score + ", " + item.platform + ")");
+      } else {
+        sheet.deleteRow(newRow);
+        SpreadsheetApp.flush();
+        rejected[n] = Date.now();
+        skipped.push(item.title + " (scored " + (score || "nothing") + ")");
+      }
+    } catch (err) {
+      Logger.log("processOttAddQueue_ failed for " + item.title + ": " + err);
+      if (newRow && newRow <= sheet.getLastRow() && !String(sheet.getRange(newRow, 10).getValue())) { try { sheet.deleteRow(newRow); } catch (e) {} }
+      skipped.push(item.title + " (error)");
+    }
+  }
+  props.setProperty("OTT_ADD_QUEUE", JSON.stringify(q));
+  props.setProperty("OTT_ADD_REJECTED", JSON.stringify(rejected));
+  Logger.log("processOttAddQueue_: added " + added.length + ", skipped " + skipped.length + ", left " + q.length);
+  return { added: added, skipped: skipped, left: q.length };
+}
+
+// Daily 4am run (part of "Start automatic auto-add"): its own run, so the
+// scoring has the full 6-minute Apps Script limit to itself.
+function autoAddOttListedFilms() {
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty("BULK_RUNNING", String(Date.now()));
+  try {
+    const r = processOttAddQueue_(3, 4 * 60 * 1000);
+    if (r.added.length) showRunSummary_("Added from the OTT listings (US services):\n  " + r.added.join("\n  ") +
+      (r.skipped.length ? "\n\nSkipped:\n  " + r.skipped.join("\n  ") : ""));
+  } finally {
+    props.deleteProperty("BULK_RUNNING");
+  }
+}
+
+// Menu: add the queued OTT-listing films now (up to 3).
+function addOttListedFilmsNow() {
+  const r = processOttAddQueue_(3, 4 * 60 * 1000);
+  const msg = "Films from the OTT listings (on US services, not in the sheet):\n\n" +
+    "Added: " + r.added.length + (r.added.length ? "\n  " + r.added.join("\n  ") : "") +
+    (r.skipped.length ? "\n\nSkipped: " + r.skipped.length + "\n  " + r.skipped.join("\n  ") : "") +
+    "\n\nStill queued: " + r.left + (r.left ? " (run again, or the 5am job adds up to 3 a day)" : "") +
+    (!r.added.length && !r.skipped.length && !r.left ? "\n\nThe queue is empty. It fills when the daily OTT listings sweep finds a film on a US service that isn't in the sheet." : "");
+  showRunSummary_(msg);
 }
 
 // The Gemini request for one movie's US streaming check (built separately so
@@ -5778,12 +5928,13 @@ function sweepLowScoringMovies_() {
 const AUTO_ADD_SCHEDULE = [
   { fn: "autoAddNewReleases", hour: 1 },
   { fn: "autoAddUpcomingReleases", hour: 2 },
+  { fn: "autoAddOttListedFilms", hour: 4 },
   { fn: "autoAddNewlyStreaming", hour: 5 }
 ];
 function startAutoAddMovies() {
   stopAutoAddMovies();
   AUTO_ADD_SCHEDULE.forEach(j => ScriptApp.newTrigger(j.fn).timeBased().everyDays(1).atHour(j.hour).create());
-  SpreadsheetApp.getActive().toast("New releases (~1am), upcoming releases (~2am) and newly-streaming movies (~5am) will now be added automatically every day. You'll get an email when new releases are added.", "GMDB", 10);
+  SpreadsheetApp.getActive().toast("New releases (~1am), upcoming releases (~2am), films from the OTT listings (~4am) and newly-streaming movies (~5am) will now be added automatically every day. You'll get an email when new releases are added.", "GMDB", 10);
 }
 
 function stopAutoAddMovies() {
