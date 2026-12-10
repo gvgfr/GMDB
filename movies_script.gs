@@ -2223,6 +2223,23 @@ function checkStreamingOnlyRecentReleases(e) {
   catch (err) { Logger.log("OTT sweep failed: " + err); }
 
   const DAY = 24 * 60 * 60 * 1000;
+  // Films whose announced OTT date (OTTExpectedDate) arrived in the last
+  // 7 days: the site has stopped showing "Coming to OTT" for them, so check
+  // them first (at most every 8 hours) until the check confirms them — even
+  // when today's listings don't mention them again.
+  try {
+    const oc = ottExpectedCols_(sheet);
+    const expDates = sheet.getRange(2, oc.d, lastRow - 1, 1).getValues();
+    const todayStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+    const weekAgoStr = Utilities.formatDate(new Date(Date.now() - 7 * DAY), Session.getScriptTimeZone(), "yyyy-MM-dd");
+    const lastById = {};
+    orderByLastStreamCheck_("SCRECENT_", eligible).forEach(it => { lastById[it.row] = it.lastChecked || 0; });
+    eligible.forEach(it => {
+      const v = expDates[it.row - 2][0];
+      const d = v instanceof Date ? Utilities.formatDate(v, Session.getScriptTimeZone(), "yyyy-MM-dd") : String(v || "").slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d <= todayStr && d >= weekAgoStr && Date.now() - (lastById[it.row] || 0) >= 8 * 60 * 60 * 1000) sweep.dueRows[it.row] = true;
+    });
+  } catch (err) { Logger.log("OTT date due-check failed: " + err); }
   const band = it => { const age = (Date.now() - it.relTime) / DAY; return age >= 14 && age <= 70 ? 0 : age > 70 ? 1 : 2; };
   const ordered = orderByLastStreamCheck_("SCRECENT_", eligible)
     // Daily only when a film is likely to land on streaming (2-10 weeks
@@ -2231,7 +2248,8 @@ function checkStreamingOnlyRecentReleases(e) {
     // paid Google search, so this keeps the bill down.
     .filter(it => Date.now() - it.lastChecked >= (manualRun ? 6 : band(it) === 0 ? RECHECK_HOURS : 72) * 60 * 60 * 1000)
     .sort((a, b) => band(a) - band(b)); // stable: keeps least-recently-checked order within each band
-  // Just-released per the OTT listings: first in line, even if checked today.
+  // Just-released per the OTT listings, or their announced OTT date has
+  // arrived: first in line, even if checked today.
   const dueFirst = eligible.filter(it => sweep.dueRows[it.row]);
   ordered.splice(0, ordered.length, ...dueFirst, ...ordered.filter(it => !sweep.dueRows[it.row]));
 
