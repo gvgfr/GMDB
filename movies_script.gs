@@ -5132,6 +5132,7 @@ function processOttAddQueue_(max, budgetMs) {
   const added = [], skipped = [];
   const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
   let done = 0;
+  const retry = []; // not on TMDB yet: try again tomorrow (until the 3-week expiry in queueOttAdds_)
   while (q.length && done < max && Date.now() - start < budgetMs) {
     const item = q.shift();
     done++;
@@ -5150,7 +5151,13 @@ function processOttAddQueue_(max, budgetMs) {
         (ottNorm_(m.title) === n || ottNorm_(m.original_title) === n));
       hit = cands.find(m => m.original_language === want) || cands[0] || null;
     } catch (err) { Logger.log("processOttAddQueue_: TMDB search failed for " + item.title + ": " + err); }
-    if (!hit) { skipped.push(item.title + " (not found on TMDB)"); rejected[n] = Date.now(); continue; }
+    if (!hit) {
+      // TMDB often lists new Indian films a few days late: keep it queued and
+      // look again tomorrow rather than shutting it out for 20 days.
+      if (Date.now() - (item.queued || 0) < 21 * 24 * 60 * 60 * 1000) retry.push(item);
+      skipped.push(item.title + " (not on TMDB yet, will retry)");
+      continue;
+    }
     const rel = String(hit.release_date || "");
     if (!rel || rel > today) { skipped.push(item.title + " (not released yet)"); continue; }
     const existingIds = lastRow > 1 ? sheet.getRange(2, 35, lastRow - 1, 1).getValues().map(r => String(r[0]).trim()) : [];
@@ -5184,6 +5191,7 @@ function processOttAddQueue_(max, budgetMs) {
       skipped.push(item.title + " (error)");
     }
   }
+  q = q.concat(retry);
   props.setProperty("OTT_ADD_QUEUE", JSON.stringify(q));
   props.setProperty("OTT_ADD_REJECTED", JSON.stringify(rejected));
   Logger.log("processOttAddQueue_: added " + added.length + ", skipped " + skipped.length + ", left " + q.length);
@@ -5210,7 +5218,7 @@ function addOttListedFilmsNow() {
   const msg = "Films from the OTT listings (on US services, not in the sheet):\n\n" +
     "Added: " + r.added.length + (r.added.length ? "\n  " + r.added.join("\n  ") : "") +
     (r.skipped.length ? "\n\nSkipped: " + r.skipped.length + "\n  " + r.skipped.join("\n  ") : "") +
-    "\n\nStill queued: " + r.left + (r.left ? " (run again, or the 5am job adds up to 3 a day)" : "") +
+    "\n\nStill queued: " + r.left + (r.left ? " (run again, or the 4am job adds up to 3 a day)" : "") +
     (!r.added.length && !r.skipped.length && !r.left ? "\n\nThe queue is empty. It fills when the daily OTT listings sweep finds a film on a US service that isn't in the sheet." : "");
   showRunSummary_(msg);
 }
