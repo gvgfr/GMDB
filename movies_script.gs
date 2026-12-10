@@ -2210,7 +2210,11 @@ function checkStreamingOnlyRecentReleases(e) {
   const DAY = 24 * 60 * 60 * 1000;
   const band = it => { const age = (Date.now() - it.relTime) / DAY; return age >= 14 && age <= 70 ? 0 : age > 70 ? 1 : 2; };
   const ordered = orderByLastStreamCheck_("SCRECENT_", eligible)
-    .filter(it => manualRun || Date.now() - it.lastChecked >= RECHECK_HOURS * 60 * 60 * 1000)
+    // Daily only when a film is likely to land on streaming (2-10 weeks
+    // after release); otherwise every 3 days. A hand-run from the menu
+    // skips films already checked in the last 6 hours. Every check is a
+    // paid Google search, so this keeps the bill down.
+    .filter(it => Date.now() - it.lastChecked >= (manualRun ? 6 : band(it) === 0 ? RECHECK_HOURS : 72) * 60 * 60 * 1000)
     .sort((a, b) => band(a) - band(b)); // stable: keeps least-recently-checked order within each band
   // Just-released per the OTT listings: first in line, even if checked today.
   const dueFirst = eligible.filter(it => sweep.dueRows[it.row]);
@@ -5052,12 +5056,7 @@ function runOttSweepIfDue_(sheet, titles, years, languages, streamingVals, force
 function geminiStreamingRequest_(title, year, filmLanguage) {
   const prompt = `Using Google Search, check whether the ${filmLanguage || "Indian"} film "${title}" (${year}) is CURRENTLY available to stream in the US right now. Look for real news articles or official platform announcements, not speculation.
 
-SEARCH STRATEGY — try several angles, not just one query, before giving up:
-1. "${title}" ${year} streaming US
-2. "${title}" Netflix OR Hulu OR "Prime Video" OR "Disney+" OR Max release
-3. "${title}" JustWatch (JustWatch aggregates real US availability, useful even without their API)
-4. "${title}" OTT release date US
-5. "${title}" OTT release date FilmiBeat OR OTTplay OR 91mobiles OR TrackTollywood OR Cinebuds (Indian OTT release listings — dated, specific, and updated weekly)
+SEARCH: run ONE Google search only — "${title}" ${year} streaming US OTT release (JustWatch, the platforms, and Indian OTT listings such as FilmiBeat, OTTplay or 91mobiles usually all show up for it). Answer from those results. Don't run more searches: each one is billed.
 
 IMPORTANT: JioHotstar (formerly Hotstar/Disney+ Hotstar) is confirmed geo-blocked outside India entirely — finding news that a film streams there almost always means India availability, NOT the US. Do not report it as a US confirmation. Also beware Amazon Prime Video specifically — it has SEPARATE regional catalogs, so "on Prime Video" in a general source often means Prime Video India, not the US. Only confirm a platform if the source is clearly US-specific. Require at least two credible sources to agree (e.g. JustWatch, Reelgood, or the platform's own US site) — a single vague mention isn't enough; return "N/A" if you can't cross-verify.
 HOLLYWOOD STUDIO THEATRICAL RELEASES ONLY: if (and only if) ${filmLanguage || "Indian"} is English/Hollywood and this had a wide US theatrical opening within roughly the last 30-45 days, be extra skeptical of any streaming claim — the real-world Hollywood norm is a 45+ day exclusivity window before any digital release, longer still before a subscription service. Don't confuse the studio's own streaming service being its eventual home (e.g. a Warner Bros. film will eventually reach HBO Max) or an announced future date with current availability. This does NOT apply to Indian-language films (Tamil, Telugu, Hindi, Malayalam, Kannada, etc.) — Indian OTT platforms routinely pay for much faster exclusive windows (often 3-8 weeks) even for big-budget hits, so a large Indian film streaming within a month of release is normal, not suspicious; evaluate those under the normal cross-verification rules above only.
@@ -5190,11 +5189,7 @@ function parseGeminiStreamingResponse_(code, bodyText, title) {
 function checkUSTheatricalRelease_(title, year, filmLanguage) {
   const prompt = `Using Google Search, check whether the ${filmLanguage || "Indian"} film "${title}" (${year}) is CURRENTLY playing in US theaters right now (wide or limited release, including specialty Indian-cinema distributors).
 
-SEARCH STRATEGY — try several angles, not just one query:
-1. "${title}" ${year} US theaters release
-2. "${title}" Fandango OR AMC OR Cinemark OR Regal
-3. "${title}" Ayngaran OR "Pen Marudhar" OR "AGS Cinemas" OR "Sathya Jyothi Films" showtimes USA
-4. "${title}" USA theatrical release date
+Run ONE Google search only: "${title}" US showtimes Fandango OR AMC OR Ayngaran OR "Pen Marudhar". Answer from those results; don't run more searches (each one is billed).
 
 IMPORTANT: only confirm YES if you find a real ticketing site (Fandango, AMC, Cinemark, Regal, Atom Tickets) or a specialty Indian-cinema US distributor explicitly listing THIS film with US showtimes right now. A film releasing in India, the UK, or elsewhere does NOT count on its own — it must be confirmed for US theaters specifically. If you can't confirm it, say NO rather than guessing.
 
