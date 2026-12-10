@@ -7,6 +7,20 @@ const OMDB_API_KEY =
 const SPOTIFY_CLIENT_ID =
 const SPOTIFY_CLIENT_SECRET =
 
+// =============================================
+// GEMINI MODELS — the only place model names live.
+// "-latest" names always point to Google's newest model of that kind:
+// Google swaps them itself (with an email 2 weeks before), so a retired
+// model can never break the script or quietly change its price again
+// (gemini-2.5-flash was retired Dec 1, 2026 and silently re-routed).
+// To pin a specific model instead, put its name here (e.g. "gemini-3.6-flash").
+// =============================================
+const GEMINI_MODEL = "gemini-flash-latest";           // quality jobs: scoring films and songs
+const GEMINI_LITE_MODEL = "gemini-flash-lite-latest"; // routine jobs: Ask, streaming/theater/OTT checks, lookups
+function geminiUrl_(model) {
+  return "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + GEMINI_API_KEY;
+}
+
 
 
 
@@ -1643,8 +1657,7 @@ general social media. Return EXACTLY one of: "Very positive", "Positive",
 `;
 
   const url =
-    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" +
-    GEMINI_API_KEY;
+    geminiUrl_(GEMINI_MODEL);
 
   const payload = {
     contents: [
@@ -1881,6 +1894,7 @@ function onOpen() {
     .addItem("Clean up bogus streaming labels (e.g. \"In Theaters\")", "cleanupBogusStreamingLabels")
     .addSeparator()
     .addItem("Fix stuck auto-fill (clear flag)", "clearBulkRunningFlag")
+    .addItem("Test Gemini models (after changing them)", "testGeminiModels")
     .addSeparator()
     .addItem("Backfill missing TMDB IDs", "backfillMissingTMDbID")
     .addItem("Backfill missing directors", "backfillMissingDirectors")
@@ -2463,7 +2477,7 @@ const ASK_DAILY_LIMIT = 200;
 const ASK_MAX_QUESTION_CHARS = 200;
 // Same model the reviews and streaming checks use (Flash-Lite came back
 // "busy" on this account). ~half a cent a question; the daily cap bounds it.
-const ASK_MODEL = "gemini-2.5-flash";
+const ASK_MODEL = GEMINI_LITE_MODEL;
 
 // Profanity / adult-content filter, checked on the question (before any
 // Gemini call, so a blocked question costs nothing) and again on Gemini's
@@ -2638,13 +2652,13 @@ function askGeminiJson_(prompt, maxTokens) {
   let lastDetail = "";
   for (let attempt = 0; attempt < 3; attempt++) {
     if (attempt) Utilities.sleep(1200 * attempt);
-    const res = UrlFetchApp.fetch("https://generativelanguage.googleapis.com/v1beta/models/" + ASK_MODEL + ":generateContent?key=" + GEMINI_API_KEY, {
+    const res = UrlFetchApp.fetch(geminiUrl_(ASK_MODEL), {
       method: "post",
       contentType: "application/json",
       muteHttpExceptions: true,
       payload: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.3, maxOutputTokens: maxTokens, responseMimeType: "application/json", thinkingConfig: { thinkingBudget: 0 } },
+        generationConfig: { temperature: 0.3, maxOutputTokens: maxTokens, responseMimeType: "application/json", thinkingConfig: { thinkingLevel: "LOW" } },
         // Google's own content filters at their strictest.
         safetySettings: ["HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH", "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT"]
           .map(category => ({ category: category, threshold: "BLOCK_LOW_AND_ABOVE" }))
@@ -3150,10 +3164,10 @@ Return ONLY valid JSON, no markdown, no backticks:
   "reason": "if suspicious, ONE short sentence naming the specific contradiction. Empty string if not suspicious."
 }`;
 
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + GEMINI_API_KEY;
+  const url = geminiUrl_(GEMINI_LITE_MODEL);
   const payload = {
     contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0.1, thinkingConfig: { thinkingBudget: 0 } }
+    generationConfig: { temperature: 0.1, thinkingConfig: { thinkingLevel: "LOW" } }
   };
   const response = UrlFetchApp.fetch(url, {
     method: "post",
@@ -3630,7 +3644,7 @@ If found, return ONLY valid JSON, no markdown, no backticks:
   "arrangement": "2 sentences, MAXIMUM 40 WORDS TOTAL, describing THIS song's actual musical arrangement and sound — the specific instruments audibly featured (e.g. mridangam, santoor, electric guitar, synth strings, tabla), the genre/production style, and rhythm or tempo character. Be specific to what's actually in THIS song, not a generic 'lush orchestration' description. Leave blank if you're not confident about the actual instrumentation rather than guessing."
 }`;
 
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + GEMINI_API_KEY;
+  const url = geminiUrl_(GEMINI_MODEL);
   const payload = {
     contents: [{ parts: [{ text: prompt }] }],
     tools: [{ google_search: {} }],
@@ -3658,7 +3672,7 @@ If found, return ONLY valid JSON, no markdown, no backticks:
 // be the FAST live-preview lookup (the frontend calls it on every
 // keystroke), so unlike the full review this deliberately does NOT use
 // Google Search grounding: the grounded round-trip itself (not the model's
-// "thinking", which thinkingBudget:0 already rules out) is what made this
+// "thinking", which thinkingLevel LOW keeps short) is what made this
 // reliably take 20-30s and look hung. Answering from the model's own
 // knowledge instead is a few seconds at most. The tradeoff is it can miss a
 // song released after the model's knowledge cutoff or too obscure to know
@@ -3683,13 +3697,13 @@ If found, return ONLY valid JSON, no markdown, no backticks:
   "language": "Tamil/Telugu/Hindi/Malayalam/Kannada/Bengali/Marathi/Punjabi/Sanskrit/etc."
 }`;
 
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + GEMINI_API_KEY;
+  const url = geminiUrl_(GEMINI_LITE_MODEL);
   const payload = {
     contents: [{ parts: [{ text: prompt }] }],
-    // thinkingBudget:0 — no grounding tool here to begin with (see comment
+    // thinkingLevel LOW — no grounding tool here to begin with (see comment
     // above), and disabling thinking too keeps this call as fast as
     // possible since it fires on every keystroke.
-    generationConfig: { temperature: 0.2, thinkingConfig: { thinkingBudget: 0 } }
+    generationConfig: { temperature: 0.2, thinkingConfig: { thinkingLevel: "LOW" } }
   };
 
   const response = UrlFetchApp.fetch(url, {
@@ -3750,10 +3764,10 @@ If found, return ONLY valid JSON, no markdown, no backticks:
   "arrangement": "2 sentences, MAXIMUM 40 WORDS TOTAL, describing THIS song's actual musical arrangement and sound — the specific instruments audibly featured (e.g. mridangam, santoor, electric guitar, synth strings, tabla), the genre/production style, and rhythm or tempo character. Be specific to what's actually in THIS song, not a generic 'lush orchestration' description. Leave blank if you're not confident about the actual instrumentation rather than guessing."
 }`;
 
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + GEMINI_API_KEY;
+  const url = geminiUrl_(GEMINI_LITE_MODEL);
   const payload = {
     contents: [{ parts: [{ text: prompt }] }],
-    generationConfig: { temperature: 0.3, thinkingConfig: { thinkingBudget: 0 } }
+    generationConfig: { temperature: 0.3, thinkingConfig: { thinkingLevel: "LOW" } }
   };
 
   const response = UrlFetchApp.fetch(url, {
@@ -4955,7 +4969,7 @@ Include only films (no web series, TV shows, new seasons or documentaries) with 
 Reply with JSON only, no other text:
 {"releases":[{"title":"","platform":"","date":"YYYY-MM-DD"}]}`;
     return {
-      url: "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + GEMINI_API_KEY,
+      url: geminiUrl_(GEMINI_LITE_MODEL),
       method: "post", contentType: "application/json", muteHttpExceptions: true,
       payload: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.1, maxOutputTokens: 8000 } })
     };
@@ -5068,7 +5082,7 @@ Line 1: the platform name if you can confirm it is streaming in the US right now
 Line 2: if it is NOT streaming yet but a FUTURE OTT premiere date has been announced (by the platform, the makers, or Indian OTT listings such as FilmiBeat, OTTplay, 91mobiles, TrackTollywood, Cinebuds — use the newest report, and the new date if postponed), write UPCOMING: <platform> YYYY-MM-DD — otherwise write UPCOMING: none`;
 
   return {
-    url: "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + GEMINI_API_KEY,
+    url: geminiUrl_(GEMINI_LITE_MODEL),
     method: "post",
     contentType: "application/json",
     payload: JSON.stringify({
@@ -5195,7 +5209,7 @@ IMPORTANT: only confirm YES if you find a real ticketing site (Fandango, AMC, Ci
 
 Return ONLY the single word "YES" or "NO" — nothing else, no explanation, no punctuation.`;
 
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + GEMINI_API_KEY;
+  const url = geminiUrl_(GEMINI_LITE_MODEL);
   const payload = {
     contents: [{ parts: [{ text: prompt }] }],
     tools: [{ google_search: {} }],
@@ -5263,7 +5277,7 @@ Return ONLY a JSON array, no markdown, no preamble, in this exact format:
   { "title": "Movie Name", "year": "YYYY", "reason": "one short phrase why it's similar" }
 ]`;
 
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + GEMINI_API_KEY;
+  const url = geminiUrl_(GEMINI_LITE_MODEL);
   const payload = {
     contents: [{ parts: [{ text: prompt }] }],
     generationConfig: { temperature: 0.4 }
@@ -6087,4 +6101,36 @@ function removeShortFilms() {
   // Delete bottom-up so row numbers stay valid
   toRemove.sort((a, b) => b.row - a.row).forEach(t => sheet.deleteRow(t.row));
   SpreadsheetApp.getActive().toast("Removed " + toRemove.length + " short film(s).", "GMDB", 8);
+}
+
+
+// Menu: Test Gemini models. Sends one tiny request to each model named at
+// the top (GEMINI_MODEL, GEMINI_LITE_MODEL) and shows which model Google
+// actually answered with, so a renamed or retired model shows up here
+// instead of as silent failures in the daily jobs.
+function testGeminiModels() {
+  const lines = [];
+  [["Quality (scoring)", GEMINI_MODEL], ["Routine (Ask, checks)", GEMINI_LITE_MODEL]].forEach(([label, model]) => {
+    try {
+      const res = UrlFetchApp.fetch(geminiUrl_(model), {
+        method: "post", contentType: "application/json", muteHttpExceptions: true,
+        payload: JSON.stringify({ contents: [{ parts: [{ text: "Reply with the single word OK." }] }], generationConfig: { temperature: 0, thinkingConfig: { thinkingLevel: "LOW" } } })
+      });
+      const code = res.getResponseCode();
+      let body = {};
+      try { body = JSON.parse(res.getContentText()); } catch (e) { /* not JSON */ }
+      if (code === 200) {
+        const text = (((body.candidates || [])[0] || {}).content || {}).parts ? body.candidates[0].content.parts.map(p => p.text || "").join("").trim() : "";
+        lines.push("✅ " + label + ": " + model + " → answered by " + (body.modelVersion || "?") + (text ? " (\"" + text.slice(0, 20) + "\")" : ""));
+      } else {
+        lines.push("❌ " + label + ": " + model + " → HTTP " + code + ": " + String((body.error || {}).message || res.getContentText()).slice(0, 200));
+      }
+    } catch (err) {
+      lines.push("❌ " + label + ": " + model + " → " + String(err).slice(0, 200));
+    }
+  });
+  const msg = lines.join("\n\n");
+  Logger.log(msg);
+  try { SpreadsheetApp.getUi().alert("Gemini models", msg, SpreadsheetApp.getUi().ButtonSet.OK); } catch (e) { /* run from the editor */ }
+  return msg;
 }
