@@ -1924,7 +1924,7 @@ function onOpen() {
       .addSeparator()
       .addItem("Start auto-add (new, upcoming, OTT-listed, newly streaming; reviews on release)", "startAutoAddMovies")
       .addItem("Stop auto-add", "stopAutoAddMovies")
-      .addItem("Start streaming check (recent releases, every 4 hrs)", "startAutoCheckStreamingRecentReleases")
+      .addItem("Start 4-hourly Gemini streaming check (costs money; usually leave off)", "startAutoCheckStreamingRecentReleases")
       .addItem("Stop streaming check", "stopAutoCheckStreamingRecentReleases")
       .addItem("Start daily streaming refresh", "startAutoRefreshStreamingStatus")
       .addItem("Stop daily streaming refresh", "stopAutoRefreshStreamingStatus"))
@@ -1953,9 +1953,11 @@ function onOpen() {
 // schedule, so clicking this again never doubles anything up).
 function startAllAutomaticJobs() {
   startAutoAddMovies();
-  startAutoCheckStreamingRecentReleases();
   startAutoRefreshStreamingStatus();
-  SpreadsheetApp.getActive().toast("All automatic jobs are on: adding and reviewing films, the 4-hourly streaming check and the daily streaming refresh. Nothing to click day to day.", "GMDB", 10);
+  // The every-4-hours Gemini streaming check of all recent films is left
+  // off on purpose (it was most of the Gemini bill); TMDB's free daily
+  // refresh plus the daily OTT listings run cover streaming.
+  SpreadsheetApp.getActive().toast("Automatic jobs are on: finding and reviewing films, the daily OTT listings and the free daily streaming refresh. Nothing to click day to day.", "GMDB", 10);
 }
 function stopAllAutomaticJobs() {
   stopAutoAddMovies();
@@ -2221,6 +2223,25 @@ function checkStreamingForHighlightedRows() {
 // refreshStreamingStatus()'s job, which already runs daily.
 // Batched to respect the 6-min Apps Script execution limit, same pattern as
 // refreshStreamingStatus().
+// Set by dailyOttListings: check only the films the OTT listings or an
+// arrived OTT date say are due, not every recent film.
+var STREAM_DUE_ONLY_ = false;
+
+// Daily ~3am (part of auto-add): the Indian OTT listings sweep (saves
+// "Coming to OTT" dates, queues US-service films that aren't in the sheet)
+// plus a Gemini streaming check of just the films that are due: out now per
+// the listings, or whose announced OTT date has arrived. The every-4-hours
+// check of ALL recent films is optional now; TMDB's free daily streaming
+// refresh covers the rest.
+function dailyOttListings() {
+  STREAM_DUE_ONLY_ = true;
+  try {
+    checkStreamingOnlyRecentReleases({ triggerUid: "dailyOttListings" });
+  } finally {
+    STREAM_DUE_ONLY_ = false;
+  }
+}
+
 function checkStreamingOnlyRecentReleases(e) {
   // Run from the menu (no trigger event) = check now, ignoring the 24-hour
   // "already checked" rule. That rule is only for the automatic 4-hourly
@@ -2306,6 +2327,9 @@ function checkStreamingOnlyRecentReleases(e) {
   // arrived: first in line, even if checked today.
   const dueFirst = eligible.filter(it => sweep.dueRows[it.row]);
   ordered.splice(0, ordered.length, ...dueFirst, ...ordered.filter(it => !sweep.dueRows[it.row]));
+  // The once-a-day OTT run (dailyOttListings) checks ONLY those films —
+  // a handful, instead of every recent film.
+  if (STREAM_DUE_ONLY_) ordered.splice(dueFirst.length);
 
   let checked = 0, found = 0, failed = 0, upcomingSaved = 0;
   const foundTitles = [], upcomingTitles = [];
@@ -6073,6 +6097,7 @@ function sweepLowScoringMovies_() {
 const AUTO_ADD_SCHEDULE = [
   { fn: "autoAddNewReleases", hour: 1 },
   { fn: "autoAddUpcomingReleases", hour: 2 },
+  { fn: "dailyOttListings", hour: 3 },
   { fn: "autoAddOttListedFilms", hour: 4 },
   { fn: "autoScoreReleasedFilms", hour: 6 },
   { fn: "autoScoreReleasedFilms", hour: 18 },
@@ -6081,7 +6106,7 @@ const AUTO_ADD_SCHEDULE = [
 function startAutoAddMovies() {
   stopAutoAddMovies();
   AUTO_ADD_SCHEDULE.forEach(j => ScriptApp.newTrigger(j.fn).timeBased().everyDays(1).atHour(j.hour).create());
-  SpreadsheetApp.getActive().toast("New releases (~1am), upcoming releases (~2am), films from the OTT listings (~4am) and newly-streaming movies (~5am) will now be added automatically every day, and Releasing-soon films get reviewed once they're out (~6am and ~6pm). You'll get an email when new releases are added.", "GMDB", 10);
+  SpreadsheetApp.getActive().toast("New releases (~1am), upcoming releases (~2am), the OTT listings (~3am), films from them (~4am) and newly-streaming movies (~5am) will now be added automatically every day, and Releasing-soon films get reviewed once they're out (~6am and ~6pm). You'll get an email when new releases are added.", "GMDB", 10);
 }
 
 function stopAutoAddMovies() {
