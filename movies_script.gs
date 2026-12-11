@@ -1702,6 +1702,7 @@ general social media. Return EXACTLY one of: "Very positive", "Positive",
   let lastParseError = null;
   let lastRawText = "";
   let lastEmptyReason = null;
+  let rateWaits = 0;
   for (let attempt = 1; attempt <= 2; attempt++) {
     const response = UrlFetchApp.fetch(url, {
       method: "post",
@@ -1712,11 +1713,23 @@ general social media. Return EXACTLY one of: "Very positive", "Positive",
 
     const code = response.getResponseCode();
     const bodyText = response.getContentText();
-    // Detect quota / rate-limit / out-of-credit so callers can stop gracefully
-    // instead of silently skipping rows during a big re-score. These are NOT
-    // retried — retrying an exhausted quota just wastes another call.
+    // 429 covers three different things, so read Google's own message:
+    // - a spending cap or a used-up daily allowance: stop (callers stop the
+    //   batch gracefully) and say which, in Google's words;
+    // - a per-minute limit (several films scored back to back): wait and try
+    //   the same film again, up to twice, instead of failing it.
     if (code === 429) {
-      throw new Error("GEMINI_QUOTA: daily rate limit reached (429).");
+      let reason = "";
+      try { reason = (JSON.parse(bodyText).error || {}).message || ""; } catch (e) { reason = bodyText.slice(0, 200); }
+      const hardStop = /spend|spending cap|billing|prepay|credit|per day|daily|PerDay/i.test(reason);
+      if (!hardStop && rateWaits < 2) {
+        rateWaits++;
+        Logger.log("Gemini per-minute limit (429) for '" + title + "' — waiting 30s and retrying. " + reason.slice(0, 160));
+        Utilities.sleep(30000);
+        attempt--; // a rate wait isn't one of the two answer attempts
+        continue;
+      }
+      throw new Error("GEMINI_QUOTA (429): " + (reason ? reason.slice(0, 220) : "rate limit reached"));
     }
     // Out of prepay credit / billing disabled usually returns 400/402/403 with a
     // billing-related message. IMPORTANT: only scan bodyText for these keywords
@@ -5290,7 +5303,7 @@ function autoScoreReleasedFilms() {
     // Bottom up, so deleting a low scorer doesn't shift the rows still to do.
     due.sort((a, b) => b.row - a.row);
     for (const it of due) {
-      if (Date.now() - start > 4 * 60 * 1000) { stoppedEarly = true; break; } // ~45s a film; stay under the 6-min limit
+      if (Date.now() - start > 3.5 * 60 * 1000) { stoppedEarly = true; break; } // ~45s a film (+ up to 60s of rate-limit waits); stay under the 6-min limit
       try {
         fillMovieData({ range: sheet.getRange(it.row, 1), forceRescore: true });
         SpreadsheetApp.flush();
@@ -5302,8 +5315,12 @@ function autoScoreReleasedFilms() {
       } catch (err) {
         const msg = String(err);
         Logger.log("autoScoreReleasedFilms: failed for " + it.title + ": " + msg);
-        waiting.push(it.title + " (error)");
-        if (msg.indexOf("GEMINI_QUOTA") !== -1) { stoppedEarly = true; break; }
+        if (msg.indexOf("GEMINI_QUOTA") !== -1) {
+          waiting.push(it.title + " — stopped: " + msg.replace(/^Error:\s*/, "").slice(0, 200));
+          stoppedEarly = true;
+          break;
+        }
+        waiting.push(it.title + " (error: " + msg.replace(/^Error:\s*/, "").slice(0, 100) + ")");
       }
     }
   } finally {
