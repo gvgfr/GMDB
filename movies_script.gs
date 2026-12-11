@@ -171,6 +171,23 @@ function fillMovieData(e) {
     }
   }
 
+  // --- Not released yet: don't score it ---
+  // A "Releasing soon" row (added ahead of release by autoAddUpcomingReleases)
+  // has its release date in column 31. Scoring it before then gives a score
+  // with no reviews behind it, so leave it alone; autoScoreReleasedFilms
+  // reviews it on the day it comes out. (A title typed into a fresh row has
+  // no date yet, and a user retyping a title cleared it just above.)
+  if (!isUserTitleEdit) {
+    const relCell = sheet.getRange(lastRow, 31).getValue();
+    const relDay = relCell instanceof Date ? Utilities.formatDate(relCell, Session.getScriptTimeZone(), "yyyy-MM-dd") : String(relCell || "").slice(0, 10);
+    const todayDay = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+    if (/^\d{4}-\d{2}-\d{2}$/.test(relDay) && relDay > todayDay) {
+      Logger.log("Row " + lastRow + " ('" + title + "') releases " + relDay + " — not scoring it before release.");
+      SpreadsheetApp.getActive().toast("'" + title + "' releases " + relDay + " — it will be reviewed automatically once it's out.", "GMDB", 8);
+      return;
+    }
+  }
+
   // --- Language keyword detection ---
   // If user types "Gilli Tamil", script searches "Gilli" and forces Tamil results
   const languageKeywords = {
@@ -1886,6 +1903,7 @@ function onOpen() {
     .addSeparator()
     .addItem("Auto-add new releases now", "autoAddNewReleases")
     .addItem("Add upcoming releases (next 7 days, no review yet)", "autoAddUpcomingReleases")
+    .addItem("Review released 'Releasing soon' films now", "autoScoreReleasedFilms")
     .addItem("Find NEW movies now streaming (5mo, adds to catalog)", "autoAddNewlyStreaming")
     .addItem("Update streaming info (movies I already have)", "refreshStreamingStatus")
     .addItem("Start automatic daily streaming refresh", "startAutoRefreshStreamingStatus")
@@ -4696,7 +4714,7 @@ function autoAddUpcomingReleasesCore() {
     "Added " + added.length + " movie(s) releasing in the next " + WINDOW_DAYS + " days:\n" +
     (added.length ? added.map(a => "  " + a).join("\n") : "  (none)") +
     (stoppedEarly ? "\n\n(Stopped early to stay under the time limit — run again to screen more.)" : "") +
-    "\n\nThese rows have no review yet — \"Fill next blank movie\" (or a re-score) will complete them once they've actually released.";
+    "\n\nThese rows have no review yet — they're reviewed automatically once they've released (6am / 6pm run).";
   showRunSummary_(summary);
 }
 
@@ -5214,6 +5232,67 @@ function processOttAddQueue_(max, budgetMs) {
   props.setProperty("OTT_ADD_REJECTED", JSON.stringify(rejected));
   Logger.log("processOttAddQueue_: added " + added.length + ", skipped " + skipped.length + ", left " + q.length);
   return { added: added, skipped: skipped, left: q.length };
+}
+
+// Daily (twice: 6am and 6pm, part of "Start automatic auto-add"): reviews the
+// "Releasing soon" rows that have now come out. autoAddUpcomingReleases adds
+// them ahead of release with no score; this scores each one once its release
+// date has arrived (stored TMDB id, same as a re-score), keeps it at 50+ and
+// removes it below 50, like every other auto-add. A row Gemini can't score yet
+// (too new for reviews) is left for the next run. Released more than 45 days
+// ago and still unscored = something's wrong with that row; left for a person.
+function autoScoreReleasedFilms() {
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty("BULK_RUNNING", String(Date.now()));
+  const done = [], removed = [], waiting = [];
+  let stoppedEarly = false;
+  try {
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Movies");
+    const tz = Session.getScriptTimeZone();
+    const today = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd");
+    const oldest = Utilities.formatDate(new Date(Date.now() - 45 * 864e5), tz, "yyyy-MM-dd");
+    const start = Date.now();
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return;
+    const titles = sheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+    const scores = sheet.getRange(2, 10, lastRow - 1, 1).getValues();
+    const rels = sheet.getRange(2, 31, lastRow - 1, 1).getValues();
+    const due = [];
+    for (let i = 0; i < titles.length; i++) {
+      if (!String(titles[i][0]).trim() || Number(scores[i][0]) > 0) continue;
+      const v = rels[i][0];
+      const d = v instanceof Date ? Utilities.formatDate(v, tz, "yyyy-MM-dd") : String(v || "").slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d) && d <= today && d >= oldest) due.push({ title: String(titles[i][0]), row: i + 2 });
+    }
+    // Bottom up, so deleting a low scorer doesn't shift the rows still to do.
+    due.sort((a, b) => b.row - a.row);
+    for (const it of due) {
+      if (Date.now() - start > 4 * 60 * 1000) { stoppedEarly = true; break; } // ~45s a film; stay under the 6-min limit
+      try {
+        fillMovieData({ range: sheet.getRange(it.row, 1), forceRescore: true });
+        SpreadsheetApp.flush();
+        const score = Number(sheet.getRange(it.row, 10).getValue());
+        const name = sheet.getRange(it.row, 1).getValue();
+        if (!(score > 0)) { waiting.push(name + " (no score yet)"); continue; }
+        if (score < 50) { sheet.deleteRow(it.row); SpreadsheetApp.flush(); removed.push(name + " (" + score + ")"); continue; }
+        done.push(name + " (" + score + ")");
+      } catch (err) {
+        const msg = String(err);
+        Logger.log("autoScoreReleasedFilms: failed for " + it.title + ": " + msg);
+        waiting.push(it.title + " (error)");
+        if (msg.indexOf("GEMINI_QUOTA") !== -1) { stoppedEarly = true; break; }
+      }
+    }
+  } finally {
+    props.deleteProperty("BULK_RUNNING");
+  }
+  const summary = "Reviewed films that have now released:\n\n" +
+    "Scored: " + done.length + (done.length ? "\n  " + done.join("\n  ") : "") +
+    (removed.length ? "\n\nRemoved (scored below 50): " + removed.length + "\n  " + removed.join("\n  ") : "") +
+    (waiting.length ? "\n\nNot scored yet (will retry next run): " + waiting.length + "\n  " + waiting.join("\n  ") : "") +
+    (stoppedEarly ? "\n\n(Stopped early to stay under the time limit — the next run continues.)" : "") +
+    (!done.length && !removed.length && !waiting.length ? "\n\nNothing to do: no released film is waiting for a review." : "");
+  showRunSummary_(summary);
 }
 
 // Daily 4am run (part of "Start automatic auto-add"): its own run, so the
@@ -5955,12 +6034,14 @@ const AUTO_ADD_SCHEDULE = [
   { fn: "autoAddNewReleases", hour: 1 },
   { fn: "autoAddUpcomingReleases", hour: 2 },
   { fn: "autoAddOttListedFilms", hour: 4 },
+  { fn: "autoScoreReleasedFilms", hour: 6 },
+  { fn: "autoScoreReleasedFilms", hour: 18 },
   { fn: "autoAddNewlyStreaming", hour: 5 }
 ];
 function startAutoAddMovies() {
   stopAutoAddMovies();
   AUTO_ADD_SCHEDULE.forEach(j => ScriptApp.newTrigger(j.fn).timeBased().everyDays(1).atHour(j.hour).create());
-  SpreadsheetApp.getActive().toast("New releases (~1am), upcoming releases (~2am), films from the OTT listings (~4am) and newly-streaming movies (~5am) will now be added automatically every day. You'll get an email when new releases are added.", "GMDB", 10);
+  SpreadsheetApp.getActive().toast("New releases (~1am), upcoming releases (~2am), films from the OTT listings (~4am) and newly-streaming movies (~5am) will now be added automatically every day, and Releasing-soon films get reviewed once they're out (~6am and ~6pm). You'll get an email when new releases are added.", "GMDB", 10);
 }
 
 function stopAutoAddMovies() {
