@@ -1882,50 +1882,73 @@ function removeDuplicateMovies() {
 // CUSTOM MENU — appears in the sheet toolbar
 // =============================================
 function onOpen() {
-  SpreadsheetApp.getUi()
-    .createMenu("🎬 GMDB")
-    .addItem("Fill next blank movie (one)", "refreshOneBlankMovie")
+  // Everyday items on top; everything else grouped in submenus. Nothing was
+  // removed — the daily jobs run by themselves once "Turn on all automatic
+  // jobs" has been clicked, so most of these are only for by-hand fixes.
+  const ui = SpreadsheetApp.getUi();
+  ui.createMenu("🎬 GMDB")
     .addItem("Re-score selected movie (click a row first)", "rescoreOneMovie")
-    .addItem("Check streaming only for selected movie (cheap, click a row first)", "checkStreamingOnlyForSelectedRow")
-    .addItem("Check streaming only for highlighted rows (up to 30 at once)", "checkStreamingForHighlightedRows")
-    .addItem("Show this week's OTT listings (what the daily sweep sees)", "showOttListings")
-    .addItem("Add films from the OTT listings now (US services, not in sheet)", "addOttListedFilmsNow")
-    .addItem("Check streaming only — last 6 months, no Streaming yet (cheap batch)", "checkStreamingOnlyRecentReleases")
-    .addItem("Start automatic streaming check (recent releases, every 4 hrs)", "startAutoCheckStreamingRecentReleases")
-    .addItem("Stop automatic streaming check (recent releases)", "stopAutoCheckStreamingRecentReleases")
-    .addItem("Re-score next 5 movies (batch)", "rescoreFiveMovies")
     .addItem("Re-score highlighted rows", "rescoreHighlightedRows")
-    .addItem("Fill next missing storyline/trivia (one)", "backfillOneStorylineTrivia")
+    .addItem("Check streaming for selected movie (click a row first)", "checkStreamingOnlyForSelectedRow")
+    .addItem("Check streaming for highlighted rows (up to 30)", "checkStreamingForHighlightedRows")
+    .addItem("Fill next blank movie", "refreshOneBlankMovie")
     .addSeparator()
-    .addItem("Remove duplicate movies", "removeDuplicateMovies")
-    .addItem("Remove low-scoring movies (below 65)", "removeLowScoringMovies")
-    .addItem("Remove short films (checks runtime via TMDB)", "removeShortFilms")
-    .addSeparator()
-    .addItem("Auto-add new releases now", "autoAddNewReleases")
-    .addItem("Add upcoming releases (next 7 days, no review yet)", "autoAddUpcomingReleases")
-    .addItem("Review released 'Releasing soon' films now", "autoScoreReleasedFilms")
-    .addItem("Find NEW movies now streaming (5mo, adds to catalog)", "autoAddNewlyStreaming")
-    .addItem("Update streaming info (movies I already have)", "refreshStreamingStatus")
-    .addItem("Start automatic daily streaming refresh", "startAutoRefreshStreamingStatus")
-    .addItem("Stop automatic daily streaming refresh", "stopAutoRefreshStreamingStatus")
-    .addItem("Start automatic auto-add (new, upcoming, OTT-listed & newly-streaming movies, daily)", "startAutoAddMovies")
-    .addItem("Stop automatic auto-add", "stopAutoAddMovies")
-    .addItem("Clean up bogus streaming labels (e.g. \"In Theaters\")", "cleanupBogusStreamingLabels")
-    .addSeparator()
-    .addItem("Fix stuck auto-fill (clear flag)", "clearBulkRunningFlag")
-    .addItem("Test Gemini models (after changing them)", "testGeminiModels")
-    .addSeparator()
-    .addItem("Backfill missing TMDB IDs", "backfillMissingTMDbID")
-    .addItem("Backfill missing directors", "backfillMissingDirectors")
-    .addSeparator()
-    .addItem("♪ Fill next blank song (one)", "refreshOneBlankSong")
-    .addItem("♪ Re-score selected song (click a row first)", "rescoreOneSong")
-    .addItem("♪ Backfill song posters", "backfillSongPosters")
-    .addItem("♪ Backfill raaga & trivia (one batch, ~15 songs)", "backfillSongRaagaTrivia")
-    .addItem("♪ Backfill raaga & trivia (ALL songs, runs in background)", "startAutoBackfillSongRaagaTrivia")
-    .addItem("♪ Stop background raaga/trivia backfill", "stopAutoBackfillSongRaagaTrivia")
-    .addItem("♪ Audit raaga/trivia for contamination (one batch)", "auditSongRaagaTriviaConsistency")
+    .addSubMenu(ui.createMenu("➕ Add films now")
+      .addItem("Review released 'Releasing soon' films", "autoScoreReleasedFilms")
+      .addItem("New releases (theaters, last 14 days)", "autoAddNewReleases")
+      .addItem("Upcoming releases (next 7 days, no review yet)", "autoAddUpcomingReleases")
+      .addItem("Newly streaming (last 5 months)", "autoAddNewlyStreaming")
+      .addItem("From the OTT listings (US services, not in sheet)", "addOttListedFilmsNow")
+      .addItem("Show this week's OTT listings", "showOttListings"))
+    .addSubMenu(ui.createMenu("🔁 Batch jobs")
+      .addItem("Re-score next 5 movies", "rescoreFiveMovies")
+      .addItem("Check streaming — last 6 months, no streaming yet", "checkStreamingOnlyRecentReleases")
+      .addItem("Update streaming info (movies I already have)", "refreshStreamingStatus")
+      .addItem("Fill next missing storyline/trivia", "backfillOneStorylineTrivia"))
+    .addSubMenu(ui.createMenu("⏰ Automatic jobs")
+      .addItem("Turn ON all automatic jobs", "startAllAutomaticJobs")
+      .addItem("Turn OFF all automatic jobs", "stopAllAutomaticJobs")
+      .addSeparator()
+      .addItem("Start auto-add (new, upcoming, OTT-listed, newly streaming; reviews on release)", "startAutoAddMovies")
+      .addItem("Stop auto-add", "stopAutoAddMovies")
+      .addItem("Start streaming check (recent releases, every 4 hrs)", "startAutoCheckStreamingRecentReleases")
+      .addItem("Stop streaming check", "stopAutoCheckStreamingRecentReleases")
+      .addItem("Start daily streaming refresh", "startAutoRefreshStreamingStatus")
+      .addItem("Stop daily streaming refresh", "stopAutoRefreshStreamingStatus"))
+    .addSubMenu(ui.createMenu("🧹 Clean up")
+      .addItem("Remove duplicate movies", "removeDuplicateMovies")
+      .addItem("Remove low-scoring movies (below 65)", "removeLowScoringMovies")
+      .addItem("Remove short films (checks runtime via TMDB)", "removeShortFilms")
+      .addItem("Clean up bogus streaming labels (e.g. \"In Theaters\")", "cleanupBogusStreamingLabels")
+      .addItem("Backfill missing TMDB IDs", "backfillMissingTMDbID")
+      .addItem("Backfill missing directors", "backfillMissingDirectors"))
+    .addSubMenu(ui.createMenu("♪ Songs")
+      .addItem("Fill next blank song", "refreshOneBlankSong")
+      .addItem("Re-score selected song (click a row first)", "rescoreOneSong")
+      .addItem("Backfill song posters", "backfillSongPosters")
+      .addItem("Backfill raaga & trivia (one batch, ~15 songs)", "backfillSongRaagaTrivia")
+      .addItem("Backfill raaga & trivia (ALL songs, in background)", "startAutoBackfillSongRaagaTrivia")
+      .addItem("Stop background raaga/trivia backfill", "stopAutoBackfillSongRaagaTrivia")
+      .addItem("Audit raaga/trivia for contamination (one batch)", "auditSongRaagaTriviaConsistency"))
+    .addSubMenu(ui.createMenu("🛠 Fix")
+      .addItem("Fix stuck auto-fill (clear flag)", "clearBulkRunningFlag")
+      .addItem("Test Gemini models", "testGeminiModels"))
     .addToUi();
+}
+
+// Menu: one click for every scheduled job (each Start replaces its own old
+// schedule, so clicking this again never doubles anything up).
+function startAllAutomaticJobs() {
+  startAutoAddMovies();
+  startAutoCheckStreamingRecentReleases();
+  startAutoRefreshStreamingStatus();
+  SpreadsheetApp.getActive().toast("All automatic jobs are on: adding and reviewing films, the 4-hourly streaming check and the daily streaming refresh. Nothing to click day to day.", "GMDB", 10);
+}
+function stopAllAutomaticJobs() {
+  stopAutoAddMovies();
+  stopAutoCheckStreamingRecentReleases();
+  stopAutoRefreshStreamingStatus();
+  SpreadsheetApp.getActive().toast("All automatic jobs are off. Turn them back on from the same menu.", "GMDB", 10);
 }
 
 // Sweep out any films scoring below a floor (default 65). Useful for cleaning
