@@ -6100,6 +6100,7 @@ const AUTO_ADD_SCHEDULE = [
   { fn: "dailyOttListings", hour: 3 },
   { fn: "autoAddOttListedFilms", hour: 4 },
   { fn: "autoScoreReleasedFilms", hour: 6 },
+  { fn: "geminiHealthCheck", hour: 7 },
   { fn: "autoScoreReleasedFilms", hour: 18 },
   { fn: "autoAddNewlyStreaming", hour: 5 }
 ];
@@ -6426,6 +6427,49 @@ function removeShortFilms() {
   SpreadsheetApp.getActive().toast("Removed " + toRemove.length + " short film(s).", "GMDB", 8);
 }
 
+
+// Daily ~7am (part of auto-add): one tiny Gemini request. If Google refuses
+// it because the prepaid credit is used up, the monthly spend cap is
+// reached or the key stopped working, email the sheet's owner (at most once
+// a day) with Google's own reason and where to fix it. Costs a tiny fraction
+// of a cent.
+function geminiHealthCheck() {
+  let code = 0, reason = "";
+  try {
+    const res = UrlFetchApp.fetch(geminiUrl_(GEMINI_LITE_MODEL), {
+      method: "post", contentType: "application/json", muteHttpExceptions: true,
+      payload: JSON.stringify({ contents: [{ parts: [{ text: "Reply with the single word OK." }] }], generationConfig: { temperature: 0, maxOutputTokens: 5, thinkingConfig: { thinkingLevel: "LOW" } } })
+    });
+    code = res.getResponseCode();
+    if (code !== 200) {
+      try { reason = (JSON.parse(res.getContentText()).error || {}).message || ""; } catch (e) { reason = res.getContentText().slice(0, 300); }
+    }
+  } catch (err) {
+    code = -1; reason = String(err);
+  }
+  Logger.log("geminiHealthCheck: HTTP " + code + (reason ? " — " + reason.slice(0, 200) : ""));
+  if (code === 200) return;
+
+  const props = PropertiesService.getScriptProperties();
+  const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  if (props.getProperty("GEMINI_ALERT_LAST") === today) return; // one email a day
+  props.setProperty("GEMINI_ALERT_LAST", today);
+
+  const what = /prepay|credit|balance/i.test(reason) ? "Your Gemini prepaid credit has run out."
+    : /spend|spending cap/i.test(reason) ? "Your Gemini monthly spend cap has been reached."
+    : "Gemini isn't answering (HTTP " + code + ").";
+  const fix = /prepay|credit|balance/i.test(reason) ? "Add credit: https://aistudio.google.com/projects (open your project, then Billing)."
+    : /spend|spending cap/i.test(reason) ? "Raise the cap: https://aistudio.google.com/spend (Edit spend cap)."
+    : "Check https://aistudio.google.com (Usage and Billing), then run 🎬 GMDB → 🛠 Fix → Test Gemini models.";
+  const body = what + "\n\n" +
+    "Until it's fixed, new films aren't scored, the OTT listings and streaming checks pause, and Ask Masala Meter shows answers from the catalog instead of AI picks. The website itself keeps working.\n\n" +
+    fix + "\n\nGoogle's message: " + (reason || "(none)") + "\n\n— Masala Meter's daily Gemini check";
+  try {
+    MailApp.sendEmail(Session.getEffectiveUser().getEmail(), "Masala Meter — Gemini is off: " + what.replace(/\.$/, ""), body);
+  } catch (err) {
+    Logger.log("geminiHealthCheck: email failed: " + err);
+  }
+}
 
 // Menu: Test Gemini models. Sends one tiny request to each model named at
 // the top (GEMINI_MODEL, GEMINI_LITE_MODEL) and shows which model Google
