@@ -1,3 +1,9 @@
+/**
+ * @OnlyCurrentDoc
+ * Limits this script's Google permission to THIS spreadsheet only (not every
+ * spreadsheet in the account). It never opens another file, so nothing
+ * changes in how it works; Google asks once to re-approve the narrower access.
+ */
 // =============================================
 // CONFIGURATION — fill in your keys here
 // =============================================
