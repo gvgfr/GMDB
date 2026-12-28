@@ -3886,7 +3886,7 @@ function openMovieByTitle(title) {
 // asks Gemini to pick ONLY from this catalog and checks every pick. Typing
 // alone never calls it: only Enter / the ✨ button / the ✨ dropdown row.
 // =============================================
-const ASK_DEVICE_DAILY_LIMIT = 25; // soft per-device limit; the hard cap is server-side
+const ASK_DEVICE_DAILY_LIMIT = 8; // soft per-device limit (each AI question costs ~2¢); the hard cap is server-side
 
 // Owner pass: opening the site once with ?unlimited=1 lifts the per-device
 // limit on that device (it's remembered); ?unlimited=0 turns it back on.
@@ -4200,6 +4200,7 @@ function localSmartAnswer_(question) {
   let minScore = 0;
   ASK_TIER_WORDS_.forEach(([re, sc]) => { if (re.test(q)) minScore = Math.max(minScore, sc); });
   if (!minScore && /\b(good|great|best|top|must|worth|recommend\w*|favou?rite|watchable)\b/.test(q)) minScore = 70;
+  const filtered = !!(lang || genres.length || platform || yearFrom !== 0 || yearTo !== 9999);
   if (!lang && !genres.length && !platform && yearFrom === 0 && yearTo === 9999 && !minScore) {
     // Nothing to narrow by ("what should I watch tonight?"): recent, well-scored films.
     const recent = allMovies.filter(m => Number(m.GauthamScore) >= 75 && !isComingSoon(m) && (parseInt(m.Year, 10) || 0) >= thisYear - 1)
@@ -4239,11 +4240,27 @@ function localSmartAnswer_(question) {
   const what = bits.join(" ");
   if (!matches.length) return { intro: `No ${what} in our reviews yet — try a different mood, language or year.`, all: [] };
   return {
+    filtered,
     intro: wantsNew
       ? `Here are the ${what} ${lastSixMonths ? "released in the last 6 months" : "from " + yearFrom + " on"} we've reviewed, newest first (${matches.length}):`
       : `Here are the ${what} we've reviewed, best first (${matches.length}):`,
     all: matches.map(m => ({ movie: m, why: m.Takeaway || "" }))
   };
+}
+// Short questions made only of words the catalog understands ("good
+// malayalam thrillers", "new tamil movies 2025", "feel good comedy") are
+// answered from the catalog for free. Anything with other words in it —
+// a mood, a comparison, a typo — still goes to the AI.
+const ASK_SIMPLE_WORDS_ = /^(a|an|the|some|any|me|show|give|list|suggest|recommend|good|great|best|top|nice|new|newest|latest|recent|old|classic|classics|movie|movies|film|films|cinema|picks?|to|watch|watching|feel|feelgood|family|on|in|from|of|and|with|for|this|last|year|tamil|hindi|malayalam|telugu|kannada|english|bollywood|kollywood|mollywood|tollywood|sandalwood|semma|vera|level|\d{4}s?|\d0s)$/;
+function simpleSmartAnswer_(question) {
+  const words = String(question || "").toLowerCase().replace(/[^a-z0-9' ]/g, " ").split(/\s+/).filter(Boolean);
+  if (!words.length || words.length > 6) return null;
+  const q = " " + words.join(" ") + " ";
+  const unknown = words.filter(w => !ASK_SIMPLE_WORDS_.test(w) && !ASK_GENRE_WORDS.some(([re]) => re.test(" " + w + " "))
+    && !KNOWN_PLATFORMS.some(p => p.keys.some(k => k === w)));
+  if (unknown.length) return null;
+  const smart = localSmartAnswer_(question);
+  return smart && smart.filtered && smart.all.length ? smart : null;
 }
 const ASK_TIER_WORDS_ = [[/\bvera level\b/, 85], [/\bsemma\b/, 75], [/\bpa+k+alam\b/, 65], [/\bparava ?illa\b|\bparavala\b/, 50]];
 function showLocalAnswer_(question, local, note) {
@@ -4331,7 +4348,7 @@ async function askMasalaMeter(question) {
     window.scrollTo({ top: Math.max(0, panel.getBoundingClientRect().top + window.scrollY - offset), behavior: "instant" });
   };
 
-  const local = localPlatformAnswer_(question) || localPersonAnswer_(question);
+  const local = localPlatformAnswer_(question) || simpleSmartAnswer_(question) || localPersonAnswer_(question);
   if (local) {
     askState = { question, local: local.all, shown: [] };
     if (!local.all.length) { renderAskPanel_(question, `<div class="ask-intro">${escapeAskHtml_(local.intro)}</div>`); scrollToPanel(); return; }

@@ -1961,7 +1961,8 @@ function onOpen() {
       .addItem("Audit raaga/trivia for contamination (one batch)", "auditSongRaagaTriviaConsistency"))
     .addSubMenu(ui.createMenu("🛠 Fix")
       .addItem("Fix stuck auto-fill (clear flag)", "clearBulkRunningFlag")
-      .addItem("Test Gemini models", "testGeminiModels"))
+      .addItem("Test Gemini models", "testGeminiModels")
+      .addItem("📊 Ask usage (last 14 days)", "showAskUsage"))
     .addToUi();
 }
 
@@ -2586,7 +2587,10 @@ function rescoreHighlightedRows() {
 // Cost control: no search grounding, no thinking, and a hard daily cap
 // across all visitors.
 // =============================================
-const ASK_DAILY_LIMIT = 200;
+// Each AI question sends the whole catalog (~1,000 films) to Gemini, about
+// 2¢ a question. 40 a day caps Ask at under $1/day; past that the site
+// answers from the catalog itself (free).
+const ASK_DAILY_LIMIT = 40;
 const ASK_MAX_QUESTION_CHARS = 200;
 // Same model the reviews and streaming checks use (Flash-Lite came back
 // "busy" on this account). ~half a cent a question; the daily cap bounds it.
@@ -2625,7 +2629,30 @@ function askMinScore_(question) {
   return min >= 10 && min <= 99 ? min : 0;
 }
 
+// Same question (and same "show more" list) within 6 hours = the saved
+// answer, free — no Gemini call and it doesn't count toward the daily cap.
 function askMasalaMeter_(rawQuestion, rawExclude) {
+  const key = "ASKC_" + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5,
+    String(rawQuestion || "").toLowerCase().replace(/\s+/g, " ").trim() + "||" + String(rawExclude || "")));
+  let cache = null;
+  try { cache = CacheService.getScriptCache(); const hit = cache.get(key); if (hit) return JSON.parse(hit); } catch (e) { /* cache unavailable */ }
+  const result = askMasalaMeterUncached_(rawQuestion, rawExclude);
+  if (result && result.ok) { try { cache.put(key, JSON.stringify(result), 6 * 3600); } catch (e) { /* too big or unavailable */ } }
+  return result;
+}
+
+// Menu: how many AI questions visitors asked each day (last 14 days).
+function showAskUsage() {
+  const props = PropertiesService.getScriptProperties().getProperties();
+  const days = Object.keys(props).filter(k => k.indexOf("ASK_COUNT_") === 0).sort().reverse();
+  const lines = days.map(k => k.slice(10, 14) + "-" + k.slice(14, 16) + "-" + k.slice(16) + ":  " + props[k] + " questions  (~$" + (Number(props[k]) * 0.025).toFixed(2) + ")");
+  SpreadsheetApp.getUi().alert("Ask Masala Meter — AI questions per day",
+    (lines.length ? lines.join("\n") : "No questions recorded yet (counts are kept from this update on).") +
+    "\n\nDaily cap: " + ASK_DAILY_LIMIT + ". Repeated questions and simple ones (a language, genre, service, year or a name) are answered free.",
+    SpreadsheetApp.getUi().ButtonSet.OK);
+}
+
+function askMasalaMeterUncached_(rawQuestion, rawExclude) {
   const question = String(rawQuestion || "").replace(/\s+/g, " ").trim();
   // "Show more picks": titles already shown for this question, so the
   // next batch is different.
@@ -2646,7 +2673,9 @@ function askMasalaMeter_(rawQuestion, rawExclude) {
     const used = Number(props.getProperty(dayKey) || 0);
     if (used >= ASK_DAILY_LIMIT) return { ok: false, error: "limit" };
     props.setProperty(dayKey, String(used + 1));
-    props.getKeys().forEach(k => { if (k.indexOf("ASK_COUNT_") === 0 && k !== dayKey) props.deleteProperty(k); });
+    // Keep the last 14 days so "Ask usage" in the menu can show them.
+    const oldest = "ASK_COUNT_" + Utilities.formatDate(new Date(Date.now() - 14 * 86400000), Session.getScriptTimeZone(), "yyyyMMdd");
+    props.getKeys().forEach(k => { if (k.indexOf("ASK_COUNT_") === 0 && k < oldest) props.deleteProperty(k); });
   } catch (lockErr) {
     return { ok: false, error: "busy" };
   } finally {
@@ -2679,7 +2708,7 @@ function askMasalaMeter_(rawQuestion, rawExclude) {
       title: title,
       year: String(row[cYear] || "").trim(),
       // Step 1 sees the one-line takeaway; step 2 reads the actual review.
-      line: base + "|" + cell(row, cTake, 200),
+      line: base + "|" + cell(row, cTake, 90),
       full: base + "\nREVIEW: " + cell(row, cReview, 900) + "\nSTORY: " + cell(row, cStory, 600)
     });
   }
