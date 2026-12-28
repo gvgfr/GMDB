@@ -1,3 +1,9 @@
+/**
+ * @OnlyCurrentDoc
+ * Limits this script's Google permission to THIS spreadsheet only (not every
+ * spreadsheet in the account). It never opens another file, so nothing
+ * changes in how it works; Google asks once to re-approve the narrower access.
+ */
 // =============================================
 // CONFIGURATION — fill in your keys here
 // =============================================
@@ -663,6 +669,15 @@ function fillMovieData(e) {
 
   sheet.getRange(lastRow, 9).setValue(correctedTier);
   sheet.getRange(lastRow, 10).setValue(roundedScore);
+  // When this film was last scored, so rescoreNewlyStreaming can tell a
+  // film scored around its theater release from one scored once it was
+  // already streaming.
+  if (roundedScore) {
+    try {
+      const scoredId = String(sheet.getRange(lastRow, 35).getValue()).trim();
+      if (/^\d+$/.test(scoredId)) PropertiesService.getScriptProperties().setProperty("SCORED_" + scoredId, String(Date.now()));
+    } catch (e) { /* bookkeeping only */ }
+  }
   sheet.getRange(lastRow, 11).setValue(stripCitationMarkers_(aiReview.reviewSummary));
   sheet.getRange(lastRow, 33).setValue(stripCitationMarkers_(aiReview.storyline));   // Storyline (synopsis)
   sheet.getRange(lastRow, 34).setValue(stripCitationMarkers_(aiReview.trivia));      // Trivia (facts)
@@ -1915,6 +1930,7 @@ function onOpen() {
       .addItem("Show this week's OTT listings", "showOttListings"))
     .addSubMenu(ui.createMenu("🔁 Batch jobs")
       .addItem("Re-score next 5 movies", "rescoreFiveMovies")
+      .addItem("Re-score films that just landed on streaming", "rescoreNewlyStreaming")
       .addItem("Check streaming — last 6 months, no streaming yet", "checkStreamingOnlyRecentReleases")
       .addItem("Update streaming info (movies I already have)", "refreshStreamingStatus")
       .addItem("Fill next missing storyline/trivia", "backfillOneStorylineTrivia"))
@@ -1945,7 +1961,8 @@ function onOpen() {
       .addItem("Audit raaga/trivia for contamination (one batch)", "auditSongRaagaTriviaConsistency"))
     .addSubMenu(ui.createMenu("🛠 Fix")
       .addItem("Fix stuck auto-fill (clear flag)", "clearBulkRunningFlag")
-      .addItem("Test Gemini models", "testGeminiModels"))
+      .addItem("Test Gemini models", "testGeminiModels")
+      .addItem("📊 Ask usage (last 14 days)", "showAskUsage"))
     .addToUi();
 }
 
@@ -2570,7 +2587,10 @@ function rescoreHighlightedRows() {
 // Cost control: no search grounding, no thinking, and a hard daily cap
 // across all visitors.
 // =============================================
-const ASK_DAILY_LIMIT = 200;
+// Each AI question sends the whole catalog (~1,000 films) to Gemini, about
+// 2¢ a question. 40 a day caps Ask at under $1/day; past that the site
+// answers from the catalog itself (free).
+const ASK_DAILY_LIMIT = 40;
 const ASK_MAX_QUESTION_CHARS = 200;
 // Same model the reviews and streaming checks use (Flash-Lite came back
 // "busy" on this account). ~half a cent a question; the daily cap bounds it.
@@ -2609,7 +2629,30 @@ function askMinScore_(question) {
   return min >= 10 && min <= 99 ? min : 0;
 }
 
+// Same question (and same "show more" list) within 6 hours = the saved
+// answer, free — no Gemini call and it doesn't count toward the daily cap.
 function askMasalaMeter_(rawQuestion, rawExclude) {
+  const key = "ASKC_" + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5,
+    String(rawQuestion || "").toLowerCase().replace(/\s+/g, " ").trim() + "||" + String(rawExclude || "")));
+  let cache = null;
+  try { cache = CacheService.getScriptCache(); const hit = cache.get(key); if (hit) return JSON.parse(hit); } catch (e) { /* cache unavailable */ }
+  const result = askMasalaMeterUncached_(rawQuestion, rawExclude);
+  if (result && result.ok) { try { cache.put(key, JSON.stringify(result), 6 * 3600); } catch (e) { /* too big or unavailable */ } }
+  return result;
+}
+
+// Menu: how many AI questions visitors asked each day (last 14 days).
+function showAskUsage() {
+  const props = PropertiesService.getScriptProperties().getProperties();
+  const days = Object.keys(props).filter(k => k.indexOf("ASK_COUNT_") === 0).sort().reverse();
+  const lines = days.map(k => k.slice(10, 14) + "-" + k.slice(14, 16) + "-" + k.slice(16) + ":  " + props[k] + " questions  (~$" + (Number(props[k]) * 0.025).toFixed(2) + ")");
+  SpreadsheetApp.getUi().alert("Ask Masala Meter — AI questions per day",
+    (lines.length ? lines.join("\n") : "No questions recorded yet (counts are kept from this update on).") +
+    "\n\nDaily cap: " + ASK_DAILY_LIMIT + ". Repeated questions and simple ones (a language, genre, service, year or a name) are answered free.",
+    SpreadsheetApp.getUi().ButtonSet.OK);
+}
+
+function askMasalaMeterUncached_(rawQuestion, rawExclude) {
   const question = String(rawQuestion || "").replace(/\s+/g, " ").trim();
   // "Show more picks": titles already shown for this question, so the
   // next batch is different.
@@ -2630,7 +2673,9 @@ function askMasalaMeter_(rawQuestion, rawExclude) {
     const used = Number(props.getProperty(dayKey) || 0);
     if (used >= ASK_DAILY_LIMIT) return { ok: false, error: "limit" };
     props.setProperty(dayKey, String(used + 1));
-    props.getKeys().forEach(k => { if (k.indexOf("ASK_COUNT_") === 0 && k !== dayKey) props.deleteProperty(k); });
+    // Keep the last 14 days so "Ask usage" in the menu can show them.
+    const oldest = "ASK_COUNT_" + Utilities.formatDate(new Date(Date.now() - 14 * 86400000), Session.getScriptTimeZone(), "yyyyMMdd");
+    props.getKeys().forEach(k => { if (k.indexOf("ASK_COUNT_") === 0 && k < oldest) props.deleteProperty(k); });
   } catch (lockErr) {
     return { ok: false, error: "busy" };
   } finally {
@@ -2663,7 +2708,7 @@ function askMasalaMeter_(rawQuestion, rawExclude) {
       title: title,
       year: String(row[cYear] || "").trim(),
       // Step 1 sees the one-line takeaway; step 2 reads the actual review.
-      line: base + "|" + cell(row, cTake, 200),
+      line: base + "|" + cell(row, cTake, 90),
       full: base + "\nREVIEW: " + cell(row, cReview, 900) + "\nSTORY: " + cell(row, cStory, 600)
     });
   }
@@ -5294,6 +5339,85 @@ function processOttAddQueue_(max, budgetMs) {
   return { added: added, skipped: skipped, left: q.length };
 }
 
+// Daily ~8am (part of auto-add): re-scores, ONCE, a film that has just
+// landed on streaming after a theater run. Its first score was given around
+// release, before reviews and word of mouth had settled (the Scene problem);
+// by the time it streams they have. Only films that:
+//   • landed on streaming in the last 7 days (StreamingSince, col 32),
+//   • were released 3+ weeks before that (a theater run first, not a
+//     straight-to-OTT film), and
+//   • weren't scored in the week before landing (films added once already
+//     streaming were scored late enough).
+// Up to 5 a day; each film only ever once. Below 50 after the re-score →
+// removed, like every other job.
+function rescoreNewlyStreaming() {
+  const props = PropertiesService.getScriptProperties();
+  props.setProperty("BULK_RUNNING", String(Date.now()));
+  const changed = [], removed = [], failed = [];
+  let stoppedEarly = false;
+  try {
+    const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Movies");
+    const lastRow = sheet.getLastRow();
+    if (lastRow < 2) return;
+    const n = lastRow - 1;
+    const titles = sheet.getRange(2, 1, n, 1).getDisplayValues();
+    const scores = sheet.getRange(2, 10, n, 1).getValues();
+    const streams = sheet.getRange(2, 15, n, 1).getValues();
+    const rels = sheet.getRange(2, 31, n, 1).getValues();
+    const sinces = sheet.getRange(2, 32, n, 1).getValues();
+    const ids = sheet.getRange(2, 35, n, 1).getValues();
+    const DAY = 864e5, now = Date.now();
+    const toTime = v => {
+      if (v && typeof v.getTime === "function") return v.getTime(); // a date cell
+      const m = String(v || "").match(/^(\d{4}-\d{2}-\d{2})/);
+      return m ? new Date(m[1] + "T12:00:00").getTime() : NaN;
+    };
+    const due = [];
+    for (let i = 0; i < n; i++) {
+      const id = String(ids[i][0]).trim();
+      if (!String(titles[i][0]).trim() || !(Number(scores[i][0]) > 0) || !String(streams[i][0]).trim() || !/^\d+$/.test(id)) continue;
+      if (props.getProperty("RESTREAM_" + id)) continue; // already re-scored once
+      const since = toTime(sinces[i][0]), rel = toTime(rels[i][0]);
+      if (isNaN(since) || isNaN(rel) || now - since > 7 * DAY || since - rel < 21 * DAY) continue;
+      const scoredAt = Number(props.getProperty("SCORED_" + id) || 0);
+      if (scoredAt && scoredAt >= since - 7 * DAY) { props.setProperty("RESTREAM_" + id, String(now)); continue; } // scored late enough already
+      due.push({ row: i + 2, id: id, title: String(titles[i][0]), old: Number(scores[i][0]) });
+    }
+    due.sort((a, b) => b.row - a.row); // bottom-up, so a removal doesn't shift the rest
+    let done = 0;
+    for (const it of due) {
+      if (done >= 5) break;
+      if (Date.now() - now > 3.5 * 60 * 1000) { stoppedEarly = true; break; }
+      props.setProperty("RESTREAM_" + it.id, String(Date.now())); // once, even if it fails
+      done++;
+      try {
+        fillMovieData({ range: sheet.getRange(it.row, 1), forceRescore: true });
+        SpreadsheetApp.flush();
+        const score = Number(sheet.getRange(it.row, 10).getValue());
+        const name = sheet.getRange(it.row, 1).getValue();
+        if (score > 0 && score < 50) { sheet.deleteRow(it.row); SpreadsheetApp.flush(); removed.push(name + " (" + it.old + " → " + score + ")"); }
+        else changed.push(name + " (" + it.old + " → " + (score || "?") + ")");
+      } catch (err) {
+        const msg = String(err).replace(/^Error:\s*/, "");
+        Logger.log("rescoreNewlyStreaming: failed for " + it.title + ": " + msg);
+        failed.push(it.title + " (" + msg.slice(0, 120) + ")");
+        if (msg.indexOf("GEMINI_QUOTA") !== -1) { stoppedEarly = true; break; }
+      }
+    }
+  } finally {
+    props.deleteProperty("BULK_RUNNING");
+  }
+  if (changed.length || removed.length || failed.length) {
+    showRunSummary_("Re-scored films that just landed on streaming (once each):\n\n" +
+      (changed.length ? "Re-scored:\n  " + changed.join("\n  ") : "Re-scored: 0") +
+      (removed.length ? "\n\nRemoved (now below 50):\n  " + removed.join("\n  ") : "") +
+      (failed.length ? "\n\nFailed:\n  " + failed.join("\n  ") : "") +
+      (stoppedEarly ? "\n\n(Stopped early — the next run continues.)" : ""));
+  } else {
+    showRunSummary_("No films landed on streaming in the last week that need a re-score.");
+  }
+}
+
 // Daily (twice: 6am and 6pm, part of "Start automatic auto-add"): reviews the
 // "Releasing soon" rows that have now come out. autoAddUpcomingReleases adds
 // them ahead of release with no score; this scores each one once its release
@@ -6101,13 +6225,14 @@ const AUTO_ADD_SCHEDULE = [
   { fn: "autoAddOttListedFilms", hour: 4 },
   { fn: "autoScoreReleasedFilms", hour: 6 },
   { fn: "geminiHealthCheck", hour: 7 },
+  { fn: "rescoreNewlyStreaming", hour: 8 },
   { fn: "autoScoreReleasedFilms", hour: 18 },
   { fn: "autoAddNewlyStreaming", hour: 5 }
 ];
 function startAutoAddMovies() {
   stopAutoAddMovies();
   AUTO_ADD_SCHEDULE.forEach(j => ScriptApp.newTrigger(j.fn).timeBased().everyDays(1).atHour(j.hour).create());
-  SpreadsheetApp.getActive().toast("New releases (~1am), upcoming releases (~2am), the OTT listings (~3am), films from them (~4am) and newly-streaming movies (~5am) will now be added automatically every day, and Releasing-soon films get reviewed once they're out (~6am and ~6pm). You'll get an email when new releases are added.", "GMDB", 10);
+  SpreadsheetApp.getActive().toast("New releases (~1am), upcoming releases (~2am), the OTT listings (~3am), films from them (~4am) and newly-streaming movies (~5am) will now be added automatically every day, Releasing-soon films get reviewed once they're out (~6am and ~6pm), and films that just landed on streaming get re-scored once (~8am). You'll get an email when new releases are added.", "GMDB", 10);
 }
 
 function stopAutoAddMovies() {
