@@ -972,6 +972,30 @@ rule for these five only. Amazon Prime Video still needs a US-specific source,
 and JioHotstar never counts as US availability.`;
 }
 
+// =============================================
+// DAILY REVIEW BUDGET — each full film review is a paid Gemini call with
+// several Google searches (roughly 5-15¢ each). The automatic jobs stop
+// for the day once this many reviews have run; they pick up tomorrow.
+// Typing a title into the sheet yourself is never blocked.
+// =============================================
+const AUTO_REVIEW_DAILY_MAX = 10;
+function reviewDayKey_() {
+  return "REVIEW_COUNT_" + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyyMMdd");
+}
+function countGeminiReview_() {
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const k = reviewDayKey_();
+    props.setProperty(k, String(Number(props.getProperty(k) || 0) + 1));
+    const oldest = "REVIEW_COUNT_" + Utilities.formatDate(new Date(Date.now() - 14 * 86400000), Session.getScriptTimeZone(), "yyyyMMdd");
+    props.getKeys().forEach(x => { if (x.indexOf("REVIEW_COUNT_") === 0 && x < oldest) props.deleteProperty(x); });
+  } catch (e) { /* counting must never break a review */ }
+}
+function autoReviewAllowed_() {
+  try { return Number(PropertiesService.getScriptProperties().getProperty(reviewDayKey_()) || 0) < AUTO_REVIEW_DAILY_MAX; }
+  catch (e) { return true; }
+}
+
 function getGeminiMovieReview(title, year, filmLanguage) {
 
   const prompt = `
@@ -1719,6 +1743,7 @@ general social media. Return EXACTLY one of: "Very positive", "Positive",
   let lastEmptyReason = null;
   let rateWaits = 0;
   for (let attempt = 1; attempt <= 2; attempt++) {
+    countGeminiReview_();
     const response = UrlFetchApp.fetch(url, {
       method: "post",
       contentType: "application/json",
@@ -1962,7 +1987,7 @@ function onOpen() {
     .addSubMenu(ui.createMenu("🛠 Fix")
       .addItem("Fix stuck auto-fill (clear flag)", "clearBulkRunningFlag")
       .addItem("Test Gemini models", "testGeminiModels")
-      .addItem("📊 Ask usage (last 14 days)", "showAskUsage"))
+      .addItem("📊 Gemini usage (last 14 days)", "showAskUsage"))
     .addToUi();
 }
 
@@ -2644,11 +2669,15 @@ function askMasalaMeter_(rawQuestion, rawExclude) {
 // Menu: how many AI questions visitors asked each day (last 14 days).
 function showAskUsage() {
   const props = PropertiesService.getScriptProperties().getProperties();
+  const rdays = Object.keys(props).filter(k => k.indexOf("REVIEW_COUNT_") === 0).sort().reverse();
+  const rlines = rdays.map(k => k.slice(13, 17) + "-" + k.slice(17, 19) + "-" + k.slice(19) + ":  " + props[k] + " film reviews");
   const days = Object.keys(props).filter(k => k.indexOf("ASK_COUNT_") === 0).sort().reverse();
   const lines = days.map(k => k.slice(10, 14) + "-" + k.slice(14, 16) + "-" + k.slice(16) + ":  " + props[k] + " questions  (~$" + (Number(props[k]) * 0.025).toFixed(2) + ")");
-  SpreadsheetApp.getUi().alert("Ask Masala Meter — AI questions per day",
+  SpreadsheetApp.getUi().alert("Gemini usage — Ask questions and film reviews per day",
     (lines.length ? lines.join("\n") : "No questions recorded yet (counts are kept from this update on).") +
-    "\n\nDaily cap: " + ASK_DAILY_LIMIT + ". Repeated questions and simple ones (a language, genre, service, year or a name) are answered free.",
+    "\n\nDaily cap: " + ASK_DAILY_LIMIT + ". Repeated questions and simple ones (a language, genre, service, year or a name) are answered free." +
+    "\n\nFILM REVIEWS per day (the main cost, ~5-15¢ each; automatic jobs stop at " + AUTO_REVIEW_DAILY_MAX + "):\n" +
+    (rlines.length ? rlines.join("\n") : "None recorded yet (counts are kept from this update on)."),
     SpreadsheetApp.getUi().ButtonSet.OK);
 }
 
@@ -4479,7 +4508,7 @@ function autoAddNewReleasesCore() {
   // rejections for 20 days (a bit longer than the 14-day discovery window)
   // so repeat runs make real progress instead of re-checking known rejects.
   const props = PropertiesService.getScriptProperties();
-  const REJECT_TTL_DAYS = 20;
+  const REJECT_TTL_DAYS = 60; // a rejected film isn't paid for again for 2 months
   let rejectedCache = {};
   try {
     rejectedCache = JSON.parse(props.getProperty("AUTOADD_REJECTED") || "{}");
@@ -4567,7 +4596,9 @@ function autoAddNewReleasesCore() {
   // above), a busy day across all 5 languages could still have more than
   // 10 genuinely new releases; the runtime cutoff below is what actually
   // keeps this safe, not this count.
-  const MAX_PER_RUN = 20;
+  // Each candidate gets a full paid review even if it's then rejected (most
+  // obscure new TMDB films are), so only the 5 newest per night.
+  const MAX_PER_RUN = 5;
   candidates = candidates.slice(0, MAX_PER_RUN);
 
   const added = [];
@@ -4581,7 +4612,7 @@ function autoAddNewReleasesCore() {
   let stoppedEarly = false;
 
   for (const c of candidates) {
-    if (Date.now() - startTime > MAX_RUNTIME) {
+    if (Date.now() - startTime > MAX_RUNTIME || !autoReviewAllowed_()) {
       stoppedEarly = true;
       break; // do NOT start another candidate — leaves nothing half-written
     }
@@ -4872,7 +4903,7 @@ function autoAddNewlyStreamingCore() {
 
   const props = PropertiesService.getScriptProperties();
 
-  const REJECT_TTL_DAYS = 20;
+  const REJECT_TTL_DAYS = 60; // a rejected film isn't paid for again for 2 months
   let rejectedCache = {};
   try { rejectedCache = JSON.parse(props.getProperty("AUTOADD_REJECTED") || "{}"); } catch (e) { rejectedCache = {}; }
   const rejectCutoff = Date.now() - REJECT_TTL_DAYS * 24 * 60 * 60 * 1000;
@@ -4945,7 +4976,7 @@ function autoAddNewlyStreamingCore() {
   const stillWaiting = [];
 
   for (const c of candidates) {
-    if (Date.now() - startTime > MAX_RUNTIME) { stoppedEarly = true; break; }
+    if (Date.now() - startTime > MAX_RUNTIME || !autoReviewAllowed_()) { stoppedEarly = true; break; }
     if (streamingChecked >= MAX_STREAMING_CHECKS) break;
     if (added.length >= MAX_ADDS_PER_RUN) break;
 
@@ -5274,7 +5305,7 @@ function processOttAddQueue_(max, budgetMs) {
   const today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
   let done = 0;
   const retry = []; // not on TMDB yet: try again tomorrow (until the 3-week expiry in queueOttAdds_)
-  while (q.length && done < max && Date.now() - start < budgetMs) {
+  while (q.length && done < max && Date.now() - start < budgetMs && autoReviewAllowed_()) {
     const item = q.shift();
     done++;
     const n = ottNorm_(item.title);
@@ -5387,7 +5418,7 @@ function rescoreNewlyStreaming() {
     let done = 0;
     for (const it of due) {
       if (done >= 5) break;
-      if (Date.now() - now > 3.5 * 60 * 1000) { stoppedEarly = true; break; }
+      if (Date.now() - now > 3.5 * 60 * 1000 || !autoReviewAllowed_()) { stoppedEarly = true; break; }
       props.setProperty("RESTREAM_" + it.id, String(Date.now())); // once, even if it fails
       done++;
       try {
@@ -5451,7 +5482,7 @@ function autoScoreReleasedFilms() {
     // Bottom up, so deleting a low scorer doesn't shift the rows still to do.
     due.sort((a, b) => b.row - a.row);
     for (const it of due) {
-      if (Date.now() - start > 3.5 * 60 * 1000) { stoppedEarly = true; break; } // ~45s a film (+ up to 60s of rate-limit waits); stay under the 6-min limit
+      if (Date.now() - start > 3.5 * 60 * 1000 || !autoReviewAllowed_()) { stoppedEarly = true; break; } // ~45s a film (+ up to 60s of rate-limit waits); stay under the 6-min limit
       try {
         fillMovieData({ range: sheet.getRange(it.row, 1), forceRescore: true });
         SpreadsheetApp.flush();
