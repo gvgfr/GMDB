@@ -996,6 +996,33 @@ function autoReviewAllowed_() {
   catch (e) { return true; }
 }
 
+// FREE PRE-SCREEN (TMDB only, no Gemini): skip films that almost never
+// earn a place before paying for a full review. Returns null to go ahead,
+// or {reason, sure}; "sure" skips are remembered like a low score.
+//  - only on YouTube (free YouTube releases; YouTube rent/buy is fine)
+//  - a short film (under 60 minutes)
+//  - rated under 4.5/10 on TMDB by 10+ people
+//  - no poster and almost no interest yet (not remembered: retried later)
+function tmdbPrescreen_(tmdbId) {
+  if (!tmdbId) return null;
+  try {
+    const m = JSON.parse(UrlFetchApp.fetch("https://api.themoviedb.org/3/movie/" + tmdbId + "?api_key=" + TMDB_API_KEY +
+      "&append_to_response=watch/providers", { muteHttpExceptions: true }).getContentText());
+    if (!m || !m.id) return null;
+    const names = [];
+    const res = (m["watch/providers"] || {}).results || {};
+    ["US", "IN"].forEach(cc => ["flatrate", "free", "ads", "rent", "buy"].forEach(t =>
+      ((res[cc] || {})[t] || []).forEach(p => names.push(String(p.provider_name || "")))));
+    if (names.length && names.every(n => /youtube/i.test(n) && !/youtube tv/i.test(n))) return { reason: "only on YouTube", sure: true };
+    if (m.runtime > 0 && m.runtime < 60) return { reason: "short film, " + m.runtime + " min", sure: true };
+    if (m.vote_count >= 10 && m.vote_average > 0 && m.vote_average < 4.5) return { reason: "TMDB " + m.vote_average.toFixed(1) + "/10", sure: true };
+    if (!m.poster_path && !(m.popularity >= 1)) return { reason: "no poster, very little interest yet", sure: false };
+    return null;
+  } catch (e) {
+    return null; // TMDB hiccup: don't block the film
+  }
+}
+
 function getGeminiMovieReview(title, year, filmLanguage) {
 
   const prompt = `
@@ -4599,7 +4626,9 @@ function autoAddNewReleasesCore() {
   // Each candidate gets a full paid review even if it's then rejected (most
   // obscure new TMDB films are), so only the 5 newest per night.
   const MAX_PER_RUN = 5;
-  candidates = candidates.slice(0, MAX_PER_RUN);
+  candidates = candidates.slice(0, 30); // free TMDB pre-screen on up to 30; at most 5 get reviewed
+  let reviewedThisRun = 0;
+  const freeSkipped = [];
 
   const added = [];
   const skipped = [];
@@ -4616,6 +4645,17 @@ function autoAddNewReleasesCore() {
       stoppedEarly = true;
       break; // do NOT start another candidate — leaves nothing half-written
     }
+    if (reviewedThisRun >= MAX_PER_RUN) break;
+    const pre = tmdbPrescreen_(c.id);
+    if (pre) {
+      freeSkipped.push(c.title + " (" + pre.reason + ")");
+      if (pre.sure) {
+        rejectedCache[c.title.toLowerCase().trim()] = Date.now();
+        try { props.setProperty("AUTOADD_REJECTED", JSON.stringify(rejectedCache)); } catch (e) {}
+      }
+      continue;
+    }
+    reviewedThisRun++;
     let newRow = null;
     try {
       // Map language code to keyword so fillMovieData's re-search stays in-language
@@ -4681,6 +4721,9 @@ function autoAddNewReleasesCore() {
     if (skipped.length) {
       body += "Checked but skipped (below " + SCORE_THRESHOLD + "):\n" + skipped.map(s => "  ✗ " + s).join("\n") + "\n\n";
     }
+    if (freeSkipped.length) {
+      body += "Skipped without a review (free TMDB check):\n" + freeSkipped.map(s => "  – " + s).join("\n") + "\n\n";
+    }
     body += "Candidates this run: " + candidates.length + " (max " + MAX_PER_RUN + " per run).\n";
     try {
       MailApp.sendEmail(email, "Masala Meter — " + added.length + " new movie(s) added", body);
@@ -4697,7 +4740,7 @@ function autoAddNewReleasesCore() {
   }
 
   SpreadsheetApp.getActive().toast(
-    "Auto-add done: " + added.length + " added, " + skipped.length + " skipped." +
+    "Auto-add done: " + added.length + " added, " + skipped.length + " skipped, " + freeSkipped.length + " skipped free (YouTube-only, short or low-rated)." +
     (stoppedEarly ? " (Stopped early to stay under the time limit — run again to screen more.)" : "")
   );
 }
@@ -4980,8 +5023,18 @@ function autoAddNewlyStreamingCore() {
     if (streamingChecked >= MAX_STREAMING_CHECKS) break;
     if (added.length >= MAX_ADDS_PER_RUN) break;
 
-    streamingChecked++;
     const key = c.title.toLowerCase().trim();
+    // Free TMDB pre-screen before any paid check or review.
+    const pre = tmdbPrescreen_(c.id);
+    if (pre) {
+      skipped.push(c.title + " (skipped free: " + pre.reason + ")");
+      if (pre.sure) {
+        rejectedCache[key] = Date.now();
+        try { props.setProperty("AUTOADD_REJECTED", JSON.stringify(rejectedCache)); } catch (e) {}
+      }
+      continue;
+    }
+    streamingChecked++;
 
     let isStreaming = false;
     try {
