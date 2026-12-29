@@ -6,7 +6,7 @@
 // list lives in a Sheet that's edited independently of deploys.
 const fs = require("fs");
 const path = require("path");
-const { renderShareImages } = require("./share-image");
+const { renderShareImages, SIZE: CARD_SIZE } = require("./share-image");
 
 const API_URL = "https://script.google.com/macros/s/AKfycbz9ngvixIyBdUhi5caTheX74ppJyQtjFB_rvBbIfs4OS3nLJ-sY8vRLUDmSEZYbaEp2/exec";
 const SITE_URL = "https://masalameterratings.com/";
@@ -81,8 +81,8 @@ function pageHtml(movie, scoreCard) {
 <meta property="og:title" content="${escapeHtml(pageTitle)}"/>
 <meta property="og:description" content="${escapeHtml(description)}"/>
 <meta property="og:image" content="${escapeHtml(shareImage)}"/>${scoreCard ? `
-<meta property="og:image:width" content="1200"/>
-<meta property="og:image:height" content="630"/>
+<meta property="og:image:width" content="${CARD_SIZE.width}"/>
+<meta property="og:image:height" content="${CARD_SIZE.height}"/>
 <meta property="og:image:type" content="image/jpeg"/>` : ""}
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="twitter:title" content="${escapeHtml(pageTitle)}"/>
