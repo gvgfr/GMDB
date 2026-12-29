@@ -694,8 +694,12 @@ footer span{color:var(--red);}
 .mm-meter-name{font-family:'Bricolage Grotesque',sans-serif;font-size:21px;font-weight:800;line-height:1.15;}
 .mm-meter-name .mm-flames{font-size:15px;}
 .mm-meter-bar{display:flex;gap:3px;margin-top:16px;position:relative;}
-.mm-meter-bar i{height:10px;border-radius:3px;opacity:.28;}
+.mm-meter-bar i{height:10px;border-radius:3px;opacity:.3;}
 .mm-meter-bar i.on{opacity:1;}
+.mm-meter-scale{position:relative;height:16px;margin-top:7px;font-size:11px;color:#8a8a8a;}
+.mm-meter-scale span{position:absolute;transform:translateX(-50%);}
+.mm-meter-scale span:first-child{transform:none;}
+.mm-meter-scale span:last-child{transform:translateX(-100%);}
 .mm-meter-ptr{position:absolute;top:-7px;width:5px;height:24px;background:#fff;border-radius:3px;box-shadow:0 0 0 2px #121212,0 0 8px #000;transform:translateX(-50%);}
 .badges-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:1.25rem;}
 
@@ -2977,7 +2981,7 @@ function buildScoreMeter(m) {
   if (!t) return "";
   const bands = MASALA_TIERS.slice().reverse().map((x, i, arr) => {
     const hi = i + 1 < arr.length ? arr[i + 1].min : 100;
-    return `<i class="${score >= x.min ? "on" : ""}" style="background:${x.color};flex:${hi - x.min}"></i>`;
+    return `<i class="${x === t ? "on" : ""}" style="background:${x.color};flex:${hi - x.min}"></i>`;
   }).join("");
   const pos = Math.max(1.5, Math.min(98.5, score));
   return `<div class="mm-meter" onclick="openAbout()" title="Tap to see what this score means">
@@ -2987,6 +2991,7 @@ function buildScoreMeter(m) {
       <div class="mm-meter-tier"><div class="mm-meter-name" style="color:${t.color}">${t.name === "Vera Level" ? `<span class="mm-flames">${t.emoji}</span><br>` : t.emoji + " "}${t.name}</div></div>
     </div>
     <div class="mm-meter-bar">${bands}<span class="mm-meter-ptr" style="left:${pos}%"></span></div>
+    <div class="mm-meter-scale">${[0, 50, 65, 75, 85, 100].map(n => `<span style="left:${n}%">${n}</span>`).join("")}</div>
   </div>`;
 }
 
