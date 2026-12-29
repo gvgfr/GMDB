@@ -690,7 +690,6 @@ footer span{color:var(--red);}
 .mm-meter-tier{margin-left:auto;text-align:right;min-width:0;}
 .mm-meter-name{font-family:'Bricolage Grotesque',sans-serif;font-size:21px;font-weight:800;line-height:1.15;}
 .mm-meter-name .mm-flames{font-size:15px;}
-.mm-meter-means{font-size:14px;color:#cfcfcf;margin-top:2px;}
 .mm-meter-bar{display:flex;gap:3px;margin-top:16px;position:relative;}
 .mm-meter-bar i{height:10px;border-radius:3px;opacity:.28;}
 .mm-meter-bar i.on{opacity:1;}
@@ -2967,10 +2966,8 @@ function getTierEmoji(tier, score) {
   return t ? t.emoji : "";
 }
 
-// Film page meter: big score in the tier colour, the tier name with its
-// English meaning, and a 0-100 bar split into the five tiers with a
+// Film page meter: big score in the tier colour, the tier name, and a 0-100 bar split into the five tiers with a
 // marker at the score. Tap opens "what the score means".
-const TIER_MEANING = { "Vera Level": "On another level", "Semma": "Awesome", "Paakkalam": "Watchable", "Parava illa": "Not bad", "Mokkai": "Lame" };
 function buildScoreMeter(m) {
   const score = Math.round(Number(m.GauthamScore));
   const t = getMasalaTier(score);
@@ -2984,7 +2981,7 @@ function buildScoreMeter(m) {
     <div class="mm-meter-lbl">MASALA METER</div>
     <div class="mm-meter-top">
       <span class="mm-meter-num" style="color:${t.color}">${score}</span><span class="mm-meter-out">/100</span>
-      <div class="mm-meter-tier"><div class="mm-meter-name" style="color:${t.color}">${t.name === "Vera Level" ? `<span class="mm-flames">${t.emoji}</span><br>` : t.emoji + " "}${t.name}</div><div class="mm-meter-means">“${TIER_MEANING[t.name]}”</div></div>
+      <div class="mm-meter-tier"><div class="mm-meter-name" style="color:${t.color}">${t.name === "Vera Level" ? `<span class="mm-flames">${t.emoji}</span><br>` : t.emoji + " "}${t.name}</div></div>
     </div>
     <div class="mm-meter-bar">${bands}<span class="mm-meter-ptr" style="left:${pos}%"></span></div>
   </div>`;
