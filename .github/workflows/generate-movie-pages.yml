@@ -18,6 +18,14 @@ jobs:
         with:
           node-version: "22"
 
+      # Headless Chromium + colour emoji fonts, to draw each film's
+      # Masala Meter score card (og/<slug>.jpg) for link previews.
+      - name: Install Playwright for share images
+        run: |
+          npm install --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y fonts-noto-color-emoji
+
       - run: node scripts/generate-movie-pages.js
 
       - run: node scripts/generate-song-pages.js
@@ -27,6 +35,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add m/ s/ movies-snapshot.json
+          if [ -d og ]; then git add og/; fi
           if ! git diff --cached --quiet; then
             git commit -m "Regenerate per-movie and per-song share pages"
             git push
