@@ -176,6 +176,7 @@ header{position:sticky;top:0;z-index:100;background:rgba(10,10,10,0.95);backdrop
 .carousel-title{font-size:12px;font-weight:600;color:var(--text);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .carousel-meta-row{display:flex;align-items:center;gap:5px;margin-top:4px;flex-wrap:wrap;}
 .carousel-score{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:5px;font-size:12px;font-weight:700;}
+.carousel-score-num{font-size:20px;font-weight:800;line-height:1;}
 .carousel-platform-badge{display:inline-flex;align-items:center;padding:3px 7px;border-radius:5px;font-size:11px;font-weight:700;white-space:nowrap;}
 .carousel-empty{color:var(--text2);font-size:13px;padding:0 1.5rem;}
 .hero::before{content:'';position:absolute;top:-50%;left:50%;transform:translateX(-50%);width:600px;height:600px;border-radius:50%;background:radial-gradient(circle,rgba(229,32,32,0.08) 0%,transparent 70%);pointer-events:none;}
@@ -413,6 +414,7 @@ body.ask-mode .grid-header,body.ask-mode #moviesGrid{display:none !important;}
 .card-title{font-size:18px;font-weight:800;color:#fff;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .card-meta{font-size:14.5px;color:#c4c0b7;margin-bottom:10px;}
 .card-score{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:6px;font-size:16px;font-weight:700;}
+.card-score-num{font-size:24px;font-weight:800;line-height:1;}
 .tier-vera{background:rgba(16,185,90,0.22);color:#10D96A;}
 .tier-semma{background:rgba(56,150,255,0.22);color:#5BA8FF;}
 .tier-paakkalam{background:rgba(124,92,252,0.22);color:#7C5CFC;}
@@ -2808,7 +2810,7 @@ function renderStreamingCarousel() {
       </div>
       <div class="carousel-title">${m.Title}</div>
       <div class="carousel-meta-row">
-        <span class="carousel-score ${getTierClass(m.ConsensusTier, m.GauthamScore)}">${m.GauthamScore||"—"} ${getTierEmoji(m.ConsensusTier, m.GauthamScore)}</span>
+        <span class="carousel-score ${getTierClass(m.ConsensusTier, m.GauthamScore)}"><b class="carousel-score-num">${m.GauthamScore||"—"}</b> ${getTierEmoji(m.ConsensusTier, m.GauthamScore)}</span>
         ${badge ? `<span class="carousel-platform-badge" style="background:${badge.color};color:${badge.text}">${badge.label}</span>` : ""}
       </div>
     </div>`;
@@ -2843,7 +2845,7 @@ function renderNowInTheatersCarousel() {
           : `<div class="carousel-poster-placeholder">🎬</div>`}
       </div>
       <div class="carousel-title">${m.Title}</div>
-      <div class="carousel-score ${getTierClass(m.ConsensusTier, m.GauthamScore)}">${m.GauthamScore||"—"} ${getTierEmoji(m.ConsensusTier, m.GauthamScore)}</div>
+      <div class="carousel-score ${getTierClass(m.ConsensusTier, m.GauthamScore)}"><b class="carousel-score-num">${m.GauthamScore||"—"}</b> ${getTierEmoji(m.ConsensusTier, m.GauthamScore)}</div>
     </div>`;
   }).join("");
 
@@ -3006,7 +3008,7 @@ function renderMovies(movies) {
     const theaterBadge = !upcoming && isNowInTheaters(m) ? `<div class="card-theater-badge">🎬 Now in Theaters</div>` : "";
     const scoreBadge = upcoming
       ? `<span class="card-score" style="background:rgba(255,176,32,0.22);color:#FFB020;">🗓️ Releasing Soon</span>`
-      : `<span class="card-score ${getTierClass(m.ConsensusTier, m.GauthamScore)}">${m.GauthamScore||"—"} ${getTierEmoji(m.ConsensusTier, m.GauthamScore)}</span>`;
+      : `<span class="card-score ${getTierClass(m.ConsensusTier, m.GauthamScore)}"><b class="card-score-num">${m.GauthamScore||"—"}</b> ${getTierEmoji(m.ConsensusTier, m.GauthamScore)}</span>`;
     return `
     <div class="card" onclick="openMovie(${i})" style="animation-delay:${Math.min(i,12)*0.04}s">
       <div class="card-poster-wrap">
