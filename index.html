@@ -681,6 +681,20 @@ footer span{color:var(--red);}
   color:white;letter-spacing:0.5px;
 }
 .gmdb-badge-label{font-size:10px;font-weight:600;letter-spacing:1px;opacity:0.85;}
+/* Film page: Masala Meter score, tier and a 0-100 meter as one unit */
+.mm-meter{margin:0 0 1.25rem;cursor:pointer;}
+.mm-meter-lbl{font-size:11px;letter-spacing:2px;color:#E52020;font-weight:700;}
+.mm-meter-top{display:flex;align-items:flex-end;gap:8px;margin-top:4px;}
+.mm-meter-num{font-family:'Playfair Display',serif;font-size:72px;font-weight:900;line-height:.85;}
+.mm-meter-out{font-size:18px;color:#888;margin-bottom:4px;}
+.mm-meter-tier{margin-left:auto;text-align:right;min-width:0;}
+.mm-meter-name{font-family:'Bricolage Grotesque',sans-serif;font-size:21px;font-weight:800;line-height:1.15;}
+.mm-meter-name .mm-flames{font-size:15px;}
+.mm-meter-means{font-size:14px;color:#cfcfcf;margin-top:2px;}
+.mm-meter-bar{display:flex;gap:3px;margin-top:16px;position:relative;}
+.mm-meter-bar i{height:10px;border-radius:3px;opacity:.28;}
+.mm-meter-bar i.on{opacity:1;}
+.mm-meter-ptr{position:absolute;top:-7px;width:5px;height:24px;background:#fff;border-radius:3px;box-shadow:0 0 0 2px #121212,0 0 8px #000;transform:translateX(-50%);}
 .badges-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:1.25rem;}
 
 /* SCORE BREAKDOWN */
@@ -2953,6 +2967,29 @@ function getTierEmoji(tier, score) {
   return t ? t.emoji : "";
 }
 
+// Film page meter: big score in the tier colour, the tier name with its
+// English meaning, and a 0-100 bar split into the five tiers with a
+// marker at the score. Tap opens "what the score means".
+const TIER_MEANING = { "Vera Level": "On another level", "Semma": "Awesome", "Paakkalam": "Watchable", "Parava illa": "Not bad", "Mokkai": "Lame" };
+function buildScoreMeter(m) {
+  const score = Math.round(Number(m.GauthamScore));
+  const t = getMasalaTier(score);
+  if (!t) return "";
+  const bands = MASALA_TIERS.slice().reverse().map((x, i, arr) => {
+    const hi = i + 1 < arr.length ? arr[i + 1].min : 100;
+    return `<i class="${score >= x.min ? "on" : ""}" style="background:${x.color};flex:${hi - x.min}"></i>`;
+  }).join("");
+  const pos = Math.max(1.5, Math.min(98.5, score));
+  return `<div class="mm-meter" onclick="openAbout()" title="Tap to see what this score means">
+    <div class="mm-meter-lbl">MASALA METER</div>
+    <div class="mm-meter-top">
+      <span class="mm-meter-num" style="color:${t.color}">${score}</span><span class="mm-meter-out">/100</span>
+      <div class="mm-meter-tier"><div class="mm-meter-name" style="color:${t.color}">${t.name === "Vera Level" ? `<span class="mm-flames">${t.emoji}</span><br>` : t.emoji + " "}${t.name}</div><div class="mm-meter-means">“${TIER_MEANING[t.name]}”</div></div>
+    </div>
+    <div class="mm-meter-bar">${bands}<span class="mm-meter-ptr" style="left:${pos}%"></span></div>
+  </div>`;
+}
+
 function getTierLabel(tier, score) {
   const legacy = {
     "Must Watch": "Vera Level",
@@ -4830,10 +4867,7 @@ function openMovie(index) {
     <div class="modal-body">
       <h2 class="modal-title">${m.Title}</h2>
       <p class="modal-meta">${[formattedReleaseDate,m.Language?`<span class="meta-language">${m.Language}</span>`:"",m.Director,m.Genre?`<span class="meta-genre">${m.Genre}</span>`:""].filter(Boolean).join(" · ")}</p>
-      <div class="badges-row">
-        ${m.GauthamScore?`<div class="gmdb-badge" onclick="openAbout()" style="cursor:pointer;" title="Tap to see what this score means"><span class="gmdb-badge-label">MASALA METER</span>${m.GauthamScore}</div>`:""}
-        ${(m.ConsensusTier||m.GauthamScore)?`<span class="modal-badge ${getTierClass(m.ConsensusTier, m.GauthamScore)}" onclick="openAbout()" style="cursor:pointer;" title="Tap to see what this tier means">${getTierEmoji(m.ConsensusTier, m.GauthamScore)} ${getTierLabel(m.ConsensusTier, m.GauthamScore)}</span>`:""}
-      </div>
+      ${buildScoreMeter(m) || ((m.ConsensusTier||m.GauthamScore)?`<div class="badges-row"><span class="modal-badge ${getTierClass(m.ConsensusTier, m.GauthamScore)}" onclick="openAbout()" style="cursor:pointer;" title="Tap to see what this tier means">${getTierEmoji(m.ConsensusTier, m.GauthamScore)} ${getTierLabel(m.ConsensusTier, m.GauthamScore)}</span></div>`:"")}
       ${mmActionsHtml(m)}
       ${isNowInTheaters(m)?`<p style="font-size:14px;color:#ff9e9e;margin-bottom:1rem;"><b style="color:#ff6b6b;">🎬 Now in Theaters</b></p>`:""}
       ${upcoming?`<p style="font-size:14px;color:#FFD27A;margin-bottom:1rem;"><b style="color:#FFB020;">🗓️ Releasing Soon</b> — expected ${formattedReleaseDate}</p>`:""}
