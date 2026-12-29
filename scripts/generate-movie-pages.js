@@ -6,6 +6,7 @@
 // list lives in a Sheet that's edited independently of deploys.
 const fs = require("fs");
 const path = require("path");
+const { renderShareImages, SIZE: CARD_SIZE } = require("./share-image");
 
 const API_URL = "https://script.google.com/macros/s/AKfycbz9ngvixIyBdUhi5caTheX74ppJyQtjFB_rvBbIfs4OS3nLJ-sY8vRLUDmSEZYbaEp2/exec";
 const SITE_URL = "https://masalameterratings.com/";
@@ -52,12 +53,15 @@ function escapeHtml(str) {
   }[c]));
 }
 
-function pageHtml(movie) {
+function pageHtml(movie, scoreCard) {
   const title = movie.Title;
   const year = movie.Year || "";
   const score = movie.GauthamScore;
   const tier = getTierFromScore(score);
   const poster = movie.PosterURL || FALLBACK_IMAGE;
+  // The Masala Meter score card (og/<slug>.jpg) when one was drawn; ?v=
+  // changes with the score so chat apps fetch the new picture.
+  const shareImage = scoreCard || poster;
   const appUrl = SITE_URL + "index.html?movie=" + encodeURIComponentStrict(title);
   const pageTitle = `${title}${year ? ` (${year})` : ""} — Masala Meter`;
   const description = score
@@ -76,11 +80,14 @@ function pageHtml(movie) {
 <meta property="og:url" content="${escapeHtml(appUrl)}"/>
 <meta property="og:title" content="${escapeHtml(pageTitle)}"/>
 <meta property="og:description" content="${escapeHtml(description)}"/>
-<meta property="og:image" content="${escapeHtml(poster)}"/>
+<meta property="og:image" content="${escapeHtml(shareImage)}"/>${scoreCard ? `
+<meta property="og:image:width" content="${CARD_SIZE.width}"/>
+<meta property="og:image:height" content="${CARD_SIZE.height}"/>
+<meta property="og:image:type" content="image/jpeg"/>` : ""}
 <meta name="twitter:card" content="summary_large_image"/>
 <meta name="twitter:title" content="${escapeHtml(pageTitle)}"/>
 <meta name="twitter:description" content="${escapeHtml(description)}"/>
-<meta name="twitter:image" content="${escapeHtml(poster)}"/>
+<meta name="twitter:image" content="${escapeHtml(shareImage)}"/>
 <script>location.replace(${JSON.stringify(appUrl)});</script>
 </head>
 <body>
@@ -131,13 +138,22 @@ async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
 
   const seen = new Map();
-  const files = new Set();
-  for (const m of movies) {
+  const films = movies.map(m => {
     const base = slugify(m.Title, m.Year);
     const count = seen.get(base) || 0;
     seen.set(base, count + 1);
-    const slug = count > 0 ? `${base}-${count + 1}` : base;
-    fs.writeFileSync(path.join(OUT_DIR, `${slug}.html`), pageHtml(m));
+    return { slug: count > 0 ? `${base}-${count + 1}` : base, movie: m };
+  });
+
+  // Score-card share images (needs Playwright; skipped without it).
+  let cards = null;
+  try { cards = await renderShareImages(films); }
+  catch (err) { console.log("Share images skipped: " + err.message); }
+
+  const files = new Set();
+  for (const { slug, movie } of films) {
+    const card = cards && cards[slug] ? `${SITE_URL}og/${slug}.jpg?v=${cards[slug]}` : null;
+    fs.writeFileSync(path.join(OUT_DIR, `${slug}.html`), pageHtml(movie, card));
     files.add(`${slug}.html`);
   }
 
