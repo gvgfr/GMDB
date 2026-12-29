@@ -589,7 +589,10 @@ footer span{color:var(--red);}
 .song-singers{font-size:13.5px;color:#b4b0a7;margin-top:2px;}
 .song-why{font-size:14.5px;color:#d6d2c9;line-height:1.5;margin-top:5px;}
 .song-why b{color:var(--text);font-weight:600;}
-.song-score{font-size:13px;color:#1DB954;font-weight:700;}
+.song-score{display:inline-flex;align-items:baseline;gap:5px;background:rgba(29,185,84,0.18);color:#1DB954;border-radius:6px;padding:5px 10px;font-weight:700;}
+.song-score-lbl{font-size:10px;letter-spacing:1px;opacity:.9;}
+.song-score b{font-size:22px;font-weight:800;line-height:1;}
+.song-score-out{font-size:12px;opacity:.8;}
 .song-card-footer{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:6px;}
 .song-spotify-badge{display:inline-flex;align-items:center;gap:5px;background:#1DB954;color:#04231d;font-size:11px;font-weight:800;padding:5px 10px;border-radius:20px;text-decoration:none;flex-shrink:0;}
 .song-spotify-badge:hover{background:#1ED760;}
@@ -691,8 +694,12 @@ footer span{color:var(--red);}
 .mm-meter-name{font-family:'Bricolage Grotesque',sans-serif;font-size:21px;font-weight:800;line-height:1.15;}
 .mm-meter-name .mm-flames{font-size:15px;}
 .mm-meter-bar{display:flex;gap:3px;margin-top:16px;position:relative;}
-.mm-meter-bar i{height:10px;border-radius:3px;opacity:.28;}
+.mm-meter-bar i{height:10px;border-radius:3px;opacity:.3;}
 .mm-meter-bar i.on{opacity:1;}
+.mm-meter-scale{position:relative;height:16px;margin-top:7px;font-size:11px;color:#8a8a8a;}
+.mm-meter-scale span{position:absolute;transform:translateX(-50%);}
+.mm-meter-scale span:first-child{transform:none;}
+.mm-meter-scale span:last-child{transform:translateX(-100%);}
 .mm-meter-ptr{position:absolute;top:-7px;width:5px;height:24px;background:#fff;border-radius:3px;box-shadow:0 0 0 2px #121212,0 0 8px #000;transform:translateX(-50%);}
 .badges-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:1.25rem;}
 
@@ -932,7 +939,7 @@ footer span{color:var(--red);}
 <div class="search-wrap-outer">
   <div class="search-wrap mm-topsearch">
     <span class="mm-spark" aria-hidden="true">✨</span>
-    <input class="search-input" type="text" placeholder="Search a film, star, director — or ask for a pick" id="searchInput" oninput="handleSearchInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();searchEnter();}" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" name="movie-search-field"/>
+    <input class="search-input" type="text" placeholder="Search a film or ask for a pick" id="searchInput" oninput="handleSearchInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();searchEnter();}" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" name="movie-search-field"/>
     <div id="suggestions" class="suggestions"></div>
     <button class="search-clear" id="searchClear" onclick="clearSearch()" title="Clear search" aria-label="Clear search">✕</button>
     <button class="search-icon" id="searchGo" onclick="searchEnter();" title="Search" aria-label="Search"><span class="search-ask-label">✨ Ask</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg></button>
@@ -1608,7 +1615,7 @@ function buildHitSongs(m) {
       ? `<div class="song-why"><b>Why it's a hit:</b> ${detail.whyHit}</div>` : "";
     const scoreNum = detail ? Number(detail.score) : 0;
     const score = scoreNum > 0
-      ? `<div class="song-score">Masala Meter Song Score: ${scoreNum.toFixed(1)}/10</div>` : "";
+      ? `<div class="song-score"><span class="song-score-lbl">SONG SCORE</span><b>${scoreNum.toFixed(1)}</b><span class="song-score-out">/10</span></div>` : "";
 
     // Only a song with a real score (same bar getAllSongs() applies) has
     // an actual review behind it worth opening — a title Gemini listed in
@@ -1777,7 +1784,7 @@ function renderSongsList() {
         ${musicDirector}
         ${why}
         <div class="song-card-footer">
-          <div class="song-score">Masala Meter Song Score: ${s.Score.toFixed(1)}/10</div>
+          <div class="song-score"><span class="song-score-lbl">SONG SCORE</span><b>${s.Score.toFixed(1)}</b><span class="song-score-out">/10</span></div>
           <a href="https://open.spotify.com/search/${query}" target="_blank" class="song-spotify-badge" onclick="event.stopPropagation()">${SPOTIFY_ICON} Spotify</a>
         </div>
       </div>
@@ -1835,7 +1842,7 @@ function renderSongDetailContent(s, loadingExtras) {
     ${poster}
     <h2 class="song-detail-title">${s.Title}</h2>
     ${movieLine}${singers}${musicDirector}
-    <div class="gmdb-badge" style="margin:0.75rem 0;"><span class="gmdb-badge-label">SONG SCORE</span> ${s.Score.toFixed(1)}/10</div>
+    <div class="gmdb-badge" style="margin:0.75rem 0;padding:8px 14px;"><span class="gmdb-badge-label" style="font-size:12px;">SONG SCORE</span> <b style="font-size:32px;line-height:1;">${s.Score.toFixed(1)}</b><span style="font-size:14px;opacity:.85;">/10</span></div>
     <button class="story-toggle" style="margin:-0.5rem 0 0.75rem;" onclick="openSongScoringInfo()">How is this scored? ▸</button>
     ${why}
     ${raaga}
@@ -2974,7 +2981,7 @@ function buildScoreMeter(m) {
   if (!t) return "";
   const bands = MASALA_TIERS.slice().reverse().map((x, i, arr) => {
     const hi = i + 1 < arr.length ? arr[i + 1].min : 100;
-    return `<i class="${score >= x.min ? "on" : ""}" style="background:${x.color};flex:${hi - x.min}"></i>`;
+    return `<i class="${x === t ? "on" : ""}" style="background:${x.color};flex:${hi - x.min}"></i>`;
   }).join("");
   const pos = Math.max(1.5, Math.min(98.5, score));
   return `<div class="mm-meter" onclick="openAbout()" title="Tap to see what this score means">
@@ -2984,6 +2991,7 @@ function buildScoreMeter(m) {
       <div class="mm-meter-tier"><div class="mm-meter-name" style="color:${t.color}">${t.name === "Vera Level" ? `<span class="mm-flames">${t.emoji}</span><br>` : t.emoji + " "}${t.name}</div></div>
     </div>
     <div class="mm-meter-bar">${bands}<span class="mm-meter-ptr" style="left:${pos}%"></span></div>
+    <div class="mm-meter-scale">${[0, 50, 65, 75, 85, 100].map(n => `<span style="left:${n}%">${n}</span>`).join("")}</div>
   </div>`;
 }
 
@@ -4692,6 +4700,17 @@ function initInstallBanner() {
   // native app via Capacitor) — nothing to prompt for.
   if (isStandaloneAlready() || isNativeApp()) return;
   try { if (localStorage.getItem(INSTALL_BANNER_DISMISS_KEY)) return; } catch (err) { /* ignore */ }
+  // Not on someone's first visit: let them see the films first. A visit is
+  // counted once per browser session, so reloads don't count.
+  try {
+    let visits = Number(localStorage.getItem("gmdb_visit_count") || 0);
+    if (!sessionStorage.getItem("gmdb_visit_counted")) {
+      visits++;
+      localStorage.setItem("gmdb_visit_count", String(visits));
+      sessionStorage.setItem("gmdb_visit_counted", "1");
+    }
+    if (visits < 2) return;
+  } catch (err) { /* storage blocked: fall through and show it */ }
 
   const ua = navigator.userAgent || "";
   const isIOS = /iPad|iPhone|iPod/.test(ua) && !window.MSStream;
