@@ -8,6 +8,13 @@ on:
 permissions:
   contents: write
 
+# One run at a time: a scheduled run that starts while another (e.g. a
+# manual "Trigger share") is still going waits for it, instead of doing the
+# same work and then failing to push.
+concurrency:
+  group: share-pages
+  cancel-in-progress: false
+
 jobs:
   generate:
     runs-on: ubuntu-latest
@@ -38,7 +45,8 @@ jobs:
           if [ -d og ]; then git add og/; fi
           if ! git diff --cached --quiet; then
             git commit -m "Regenerate per-movie and per-song share pages"
-            git push
+            # If something else pushed to main meanwhile, catch up and retry once.
+            git push || (git pull --rebase origin main && git push)
           else
             echo "No changes to commit"
           fi
