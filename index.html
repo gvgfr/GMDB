@@ -3851,9 +3851,15 @@ const TOP10_LANGS = [
   { lang: "Telugu", c1: "#7C5CFC", c2: "#221552" },
   { lang: "Kannada", c1: "#E0B000", c2: "#4a3a00" }
 ];
+// Films left out of the Top 10 lists by hand (not mainstream releases).
+// They stay everywhere else on the site. Lower-case "title|year".
+const TOP10_HIDE = new Set([
+  "poovellaam kettuppaar|2026", "selvi|2026", "koodu|2026", "neelira|2026"
+]);
 function top10List(lang, year) {
   return allMovies
-    .filter(m => String(m.Language || "").trim().toLowerCase() === lang.toLowerCase() &&
+    .filter(m => !TOP10_HIDE.has(String(m.Title || "").trim().toLowerCase() + "|" + String(m.Year || "").trim()) &&
+      String(m.Language || "").trim().toLowerCase() === lang.toLowerCase() &&
       parseInt(m.Year, 10) === year && Number(m.GauthamScore) > 0 && !isComingSoon(m))
     .sort((a, b) => (Number(b.GauthamScore) - Number(a.GauthamScore)) || String(a.Title).localeCompare(String(b.Title)))
     .slice(0, 10);
