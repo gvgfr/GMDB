@@ -1000,14 +1000,14 @@ function autoReviewAllowed_() {
 // earn a place before paying for a full review. Returns null to go ahead,
 // or {reason, sure}; "sure" skips are remembered like a low score.
 //  - only on YouTube (free YouTube releases; YouTube rent/buy is fine)
-//  - a short film (under 60 minutes)
+//  - a short film (under 60 minutes), or a stand-up / stage special
 //  - rated under 4.5/10 on TMDB by 10+ people
 //  - no poster and almost no interest yet (not remembered: retried later)
 function tmdbPrescreen_(tmdbId) {
   if (!tmdbId) return null;
   try {
     const m = JSON.parse(UrlFetchApp.fetch("https://api.themoviedb.org/3/movie/" + tmdbId + "?api_key=" + TMDB_API_KEY +
-      "&append_to_response=watch/providers", { muteHttpExceptions: true }).getContentText());
+      "&append_to_response=watch/providers,keywords", { muteHttpExceptions: true }).getContentText());
     if (!m || !m.id) return null;
     const names = [];
     const res = (m["watch/providers"] || {}).results || {};
@@ -1015,6 +1015,8 @@ function tmdbPrescreen_(tmdbId) {
       ((res[cc] || {})[t] || []).forEach(p => names.push(String(p.provider_name || "")))));
     if (names.length && names.every(n => /youtube/i.test(n) && !/youtube tv/i.test(n))) return { reason: "only on YouTube", sure: true };
     if (m.runtime > 0 && m.runtime < 60) return { reason: "short film, " + m.runtime + " min", sure: true };
+    const kw = ((m.keywords || {}).keywords || []).map(k => String(k.name || "")).join(" | ");
+    if (/stand-?up|comedy special|concert film|live performance/i.test(kw)) return { reason: "stand-up / stage special, not a film", sure: true };
     if (m.vote_count >= 10 && m.vote_average > 0 && m.vote_average < 4.5) return { reason: "TMDB " + m.vote_average.toFixed(1) + "/10", sure: true };
     if (!m.poster_path && !(m.popularity >= 1)) return { reason: "no poster, very little interest yet", sure: false };
     return null;
@@ -1915,47 +1917,54 @@ function parseGeminiJsonArray_(text) {
 // REMOVE DUPLICATE MOVIES (keeps the first occurrence)
 // =============================================
 function removeDuplicateMovies() {
+  const n = removeDuplicateMoviesCore_();
+  SpreadsheetApp.getActive().toast(n < 0 ? "No movies to check." : "Removed " + n + " duplicate(s).", "GMDB", 5);
+}
+
+// Same film twice = same TMDB ID (col 35) or same title. Keeps one row per
+// film: the first one that has a Masala Meter score (col 10), else the
+// first one. Returns how many rows were deleted (-1 if the sheet is empty).
+// Also runs by itself at the start of every release-day scoring run, after
+// the night's adding jobs, so a duplicate never lingers on the site.
+//
+// BUG FIX (kept from before): title-only matching missed duplicates where
+// TMDB's title for the SAME film changed between two auto-add runs (e.g.
+// "Toxic" vs "Toxic: A Fairy Tale for Greed"); TMDB ID never changes.
+function removeDuplicateMoviesCore_() {
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Movies");
   const lastRow = sheet.getLastRow();
-  if (lastRow < 2) {
-    SpreadsheetApp.getActive().toast("No movies to check.", "GMDB", 5);
-    return;
-  }
+  if (lastRow < 2) return -1;
   const titles = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
-  // BUG FIX: title-only matching missed duplicates where TMDB's returned
-  // title for the SAME film changed slightly between two separate auto-add
-  // runs (e.g. "Toxic" vs "Toxic: A Fairy Tale for Greed" once TMDB added
-  // the subtitle closer to release) — both rows got fully reviewed and
-  // scored independently, showing as two different-looking "duplicates"
-  // with two different scores. TMDB ID (col 35) never changes, so it
-  // catches this case even when the title text doesn't match.
+  const scores = sheet.getRange(2, 10, lastRow - 1, 1).getValues();
   const tmdbIds = sheet.getRange(2, 35, lastRow - 1, 1).getValues();
 
-  const seenTitles = {};
-  const seenIds = {};
-  const rowsToDelete = [];
-
+  // Union rows into groups by title and by TMDB ID.
+  const parent = titles.map((_, i) => i);
+  const find = i => (parent[i] === i ? i : (parent[i] = find(parent[i])));
+  const byKey = {};
   for (let i = 0; i < titles.length; i++) {
     const t = String(titles[i][0]).trim().toLowerCase();
     if (!t) continue;
     const idRaw = String(tmdbIds[i][0]).trim();
-    const idKey = /^\d+$/.test(idRaw) ? idRaw : null;
-
-    if (seenTitles[t] || (idKey && seenIds[idKey])) {
-      rowsToDelete.push(i + 2); // actual sheet row
-    } else {
-      seenTitles[t] = true;
-      if (idKey) seenIds[idKey] = true;
-    }
+    const keys = ["t:" + t].concat(/^\d+$/.test(idRaw) ? ["id:" + idRaw] : []);
+    keys.forEach(k => { if (byKey[k] === undefined) byKey[k] = i; else parent[find(i)] = find(byKey[k]); });
   }
-
-  // Delete from bottom to top so row numbers do not shift
-  rowsToDelete.reverse().forEach(row => sheet.deleteRow(row));
-
-  SpreadsheetApp.getActive().toast(
-    "Removed " + rowsToDelete.length + " duplicate(s).",
-    "GMDB", 5
-  );
+  const groups = {};
+  for (let i = 0; i < titles.length; i++) {
+    if (!String(titles[i][0]).trim()) continue;
+    (groups[find(i)] = groups[find(i)] || []).push(i);
+  }
+  const rowsToDelete = [];
+  Object.keys(groups).forEach(g => {
+    const rows = groups[g];
+    if (rows.length < 2) return;
+    const keep = rows.find(i => Number(scores[i][0]) > 0);
+    const keepRow = keep === undefined ? rows[0] : keep;
+    rows.forEach(i => { if (i !== keepRow) rowsToDelete.push(i + 2); });
+  });
+  rowsToDelete.sort((a, b) => b - a).forEach(row => sheet.deleteRow(row)); // bottom up
+  if (rowsToDelete.length) Logger.log("Removed " + rowsToDelete.length + " duplicate row(s): " + rowsToDelete.join(", "));
+  return rowsToDelete.length;
 }
 
 // =============================================
@@ -5084,7 +5093,11 @@ function autoAddNewlyStreamingCore() {
       const storedLang = String(sheet.getRange(newRow, 30).getValue()).toLowerCase();
       const finalTitle = sheet.getRange(newRow, 1).getValue();
       const langOk = storedLang === "" || indianLangNames.indexOf(storedLang) !== -1;
-      const keep = (score >= SCORE_THRESHOLD) && langOk && score > 0;
+      // Free YouTube releases aren't what the site covers (YouTube rent/buy
+      // alongside other stores is fine) — TMDB often doesn't list them, so
+      // the free pre-screen can't catch them; check what the review found.
+      const youTubeOnly = /^\s*youtube(\s*\(free\))?\s*$/i.test(String(sheet.getRange(newRow, 15).getValue()));
+      const keep = (score >= SCORE_THRESHOLD) && langOk && score > 0 && !youTubeOnly;
 
       if (keep) {
         added.push(finalTitle + " (" + score + ")");
@@ -5093,7 +5106,7 @@ function autoAddNewlyStreamingCore() {
         SpreadsheetApp.flush();
         rejectedCache[key] = Date.now();
         try { props.setProperty("AUTOADD_REJECTED", JSON.stringify(rejectedCache)); } catch (e) {}
-        skipped.push(c.title + " (" + (score || "no score") + ")");
+        skipped.push(c.title + " (" + (youTubeOnly ? "only on YouTube" : (score || "no score")) + ")");
       }
     } catch (err) {
       Logger.log("Auto-add (newly streaming) failed for " + c.title + ": " + err);
@@ -5516,6 +5529,9 @@ function autoScoreReleasedFilms() {
   let stoppedEarly = false;
   try {
     const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName("Movies");
+    // The night's adding jobs are done by now (1-5am): clear any duplicate
+    // rows first, so the same film is never scored or shown twice.
+    try { removeDuplicateMoviesCore_(); } catch (e) { Logger.log("Duplicate check failed: " + e); }
     const tz = Session.getScriptTimeZone();
     const today = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd");
     const oldest = Utilities.formatDate(new Date(Date.now() - 45 * 864e5), tz, "yyyy-MM-dd");
